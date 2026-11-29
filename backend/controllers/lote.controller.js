@@ -71,10 +71,11 @@ const buscarLotesPorCodigo = async (req, res) => {
 
     if (
       typeof codigo_producto !== "string" ||
-      codigo_producto.trim().length === 0
+      codigo_producto.trim().length === 0 ||
+      codigo_producto.trim().length > 150
     ) {
       return res.status(400).json({
-        mensaje: "Debes proporcionar un código de producto",
+        mensaje: "Debes proporcionar un código de producto válido",
       });
     }
 
@@ -117,7 +118,10 @@ const crearLote = async (req, res) => {
       cantidad_disponible,
     } = req.body;
 
-    // Validar registro del proveedor y material.
+    // ==========================================
+    // VALIDAR REGISTRO DEL PROVEEDOR Y MATERIAL
+    // ==========================================
+
     if (
       !Number.isInteger(Number(id_detalle_proveedor)) ||
       Number(id_detalle_proveedor) <= 0
@@ -127,47 +131,73 @@ const crearLote = async (req, res) => {
       });
     }
 
-    // Validar código original.
+    // ==========================================
+    // VALIDAR CÓDIGO ORIGINAL
+    // ==========================================
+
     if (
       typeof codigo_producto !== "string" ||
       codigo_producto.trim().length === 0 ||
       codigo_producto.trim().length > 150
     ) {
       return res.status(400).json({
-        mensaje: "El código del producto es obligatorio y no puede superar 150 caracteres",
+        mensaje:
+          "El código del producto es obligatorio y no puede superar 150 caracteres",
       });
     }
 
-    // Validar tipo de código.
-    const tipoCodigo = String(tipo_codigo || "").toLowerCase();
+    // ==========================================
+    // VALIDAR Y NORMALIZAR TIPO DE CÓDIGO
+    // ==========================================
 
-    if (!["qr", "barras"].includes(tipoCodigo)) {
+    const tipoCodigoRecibido = String(
+      tipo_codigo || ""
+    ).trim().toLowerCase();
+
+    let tipoCodigoValidado;
+
+    if (tipoCodigoRecibido === "qr") {
+      tipoCodigoValidado = "QR";
+    } else if (tipoCodigoRecibido === "barras") {
+      tipoCodigoValidado = "barras";
+    } else {
       return res.status(400).json({
         mensaje: "El tipo de código debe ser QR o barras",
       });
     }
 
-    // Validar fecha de vencimiento.
+    // ==========================================
+    // VALIDAR FECHA DE VENCIMIENTO
+    // ==========================================
+
     if (!validarFecha(fecha_vencimiento)) {
       return res.status(400).json({
         mensaje: "La fecha de vencimiento no tiene un formato válido",
       });
     }
 
-    // Validar cantidad.
+    // ==========================================
+    // VALIDAR CANTIDAD
+    // ==========================================
+
     if (
       !Number.isInteger(Number(cantidad_disponible)) ||
       Number(cantidad_disponible) <= 0
     ) {
       return res.status(400).json({
-        mensaje: "La cantidad del lote debe ser un número entero mayor que cero",
+        mensaje:
+          "La cantidad del lote debe ser un número entero mayor que cero",
       });
     }
+
+    // ==========================================
+    // REGISTRAR LOTE
+    // ==========================================
 
     const lote = await loteService.crearLote({
       id_detalle_proveedor: Number(id_detalle_proveedor),
       codigo_producto: codigo_producto.trim(),
-      tipo_codigo: tipoCodigo,
+      tipo_codigo: tipoCodigoValidado,
       fecha_vencimiento,
       cantidad_disponible: Number(cantidad_disponible),
     });
@@ -188,7 +218,8 @@ const crearLote = async (req, res) => {
 
     if (error.code === "23514") {
       return res.status(400).json({
-        mensaje: "Los datos del lote no cumplen las restricciones de la base de datos",
+        mensaje:
+          "Los datos del lote no cumplen las restricciones de la base de datos",
       });
     }
 

@@ -15,6 +15,7 @@ const categoriaRoutes = require("./routes/categoria.routes");
 const proveedorRoutes = require("./routes/proveedor.routes");
 const movimientoRoutes = require("./routes/movimiento.routes");
 const loteRoutes = require("./routes/lote.routes");
+const serieRoutes = require("./routes/serie.routes");
 
 const app = express();
 
@@ -90,7 +91,7 @@ app.use("/api/login", authRoutes);
 // ==========================================
 
 app.use("/api/usuarios", verificarToken, usuarioRoutes);
-app.use("/api/materiales", verificarToken, materialRoutes);
+app.use("/api/materiales", materialRoutes);
 app.use("/api/prestamos", verificarToken, prestamoRoutes);
 app.use("/api/categorias", verificarToken, categoriaRoutes);
 app.use("/api/proveedores", verificarToken, proveedorRoutes);
@@ -100,6 +101,12 @@ app.use("/api/proveedores", verificarToken, proveedorRoutes);
 // ==========================================
 
 app.use("/api/lotes", verificarToken, loteRoutes);
+
+// ==========================================
+// SERIES
+// ==========================================
+
+app.use("/api/series", serieRoutes);
 
 // ==========================================
 // MOVIMIENTOS
@@ -130,4 +137,3 @@ app.use((error, req, res, next) => {
 // ==========================================
 
 module.exports = app;
-

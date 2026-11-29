@@ -1,4 +1,3 @@
-
 const prestamoService = require("../services/prestamo.service");
 
 // ==========================================
@@ -7,35 +6,87 @@ const prestamoService = require("../services/prestamo.service");
 
 const crearPrestamo = async (req, res) => {
   try {
-    const { id_material, cantidad } = req.body;
+    const { id_material, cantidad, id_lote, id_serie } = req.body;
 
     // El usuario se obtiene del JWT
     const id_usuario = req.usuario.id_usuario;
 
-    // Validar material
+    // ==========================================
+    // VALIDAR MATERIAL
+    // ==========================================
+
     if (!Number.isInteger(Number(id_material)) || Number(id_material) <= 0) {
       return res.status(400).json({
         mensaje: "El material seleccionado no es válido",
       });
     }
 
-    // Validar cantidad
+    // ==========================================
+    // VALIDAR CANTIDAD
+    // ==========================================
+
     if (!Number.isInteger(Number(cantidad)) || Number(cantidad) <= 0) {
       return res.status(400).json({
         mensaje: "La cantidad debe ser un número entero mayor que 0",
       });
     }
 
+    // ==========================================
+    // VALIDAR LOTE
+    // ==========================================
+
+    let idLoteValidado = null;
+
+    if (id_lote !== undefined && id_lote !== null) {
+      if (!Number.isInteger(Number(id_lote)) || Number(id_lote) <= 0) {
+        return res.status(400).json({
+          mensaje: "El lote seleccionado no es válido",
+        });
+      }
+
+      idLoteValidado = Number(id_lote);
+    }
+
+    // ==========================================
+    // VALIDAR NÚMERO DE SERIE
+    // ==========================================
+
+    let idSerieValidado = null;
+
+    if (id_serie !== undefined && id_serie !== null) {
+      if (!Number.isInteger(Number(id_serie)) || Number(id_serie) <= 0) {
+        return res.status(400).json({
+          mensaje: "El número de serie seleccionado no es válido",
+        });
+      }
+
+      idSerieValidado = Number(id_serie);
+    }
+
+    // No se puede enviar lote y serie simultáneamente.
+    if (idLoteValidado !== null && idSerieValidado !== null) {
+      return res.status(400).json({
+        mensaje: "No puedes seleccionar un lote y un número de serie al mismo tiempo",
+      });
+    }
+
+    // ==========================================
+    // REGISTRAR PRÉSTAMO
+    // ==========================================
+
     const id_prestamo = await prestamoService.crearPrestamo(
       id_usuario,
       Number(id_material),
-      Number(cantidad)
+      Number(cantidad),
+      idLoteValidado,
+      idSerieValidado
     );
 
     return res.status(201).json({
       mensaje: "Préstamo registrado correctamente",
       id_prestamo,
     });
+
   } catch (error) {
     console.error("Error al registrar préstamo:", error);
 
@@ -60,6 +111,7 @@ const obtenerPrestamos = async (req, res) => {
     );
 
     return res.json(prestamos);
+
   } catch (error) {
     console.error("Error al obtener préstamos:", error);
 
@@ -85,6 +137,7 @@ const obtenerHistorialPorUsuario = async (req, res) => {
       mensaje: "Historial consultado correctamente",
       historial,
     });
+
   } catch (error) {
     console.error("Error al consultar historial:", error);
 
@@ -118,6 +171,7 @@ const devolverPrestamo = async (req, res) => {
     return res.json({
       mensaje: "Préstamo devuelto correctamente",
     });
+
   } catch (error) {
     console.error("Error al devolver préstamo:", error);
 
@@ -126,6 +180,10 @@ const devolverPrestamo = async (req, res) => {
     });
   }
 };
+
+// ==========================================
+// EXPORTAR FUNCIONES
+// ==========================================
 
 module.exports = {
   crearPrestamo,

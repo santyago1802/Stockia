@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const verificarToken = require("../middleware/auth.middleware");
@@ -7,16 +8,31 @@ const {
   obtenerMateriales,
   crearMaterial,
   actualizarMaterial,
+  obtenerProveedoresPorMaterial,
 } = require("../controllers/material.controller");
 
 const router = express.Router();
 
-// GET /api/materiales
-// Coordinador e Instructor pueden consultar materiales
+// ==========================================
+// CONSULTAR MATERIALES
+// ==========================================
+
 router.get("/", verificarToken, obtenerMateriales);
 
-// POST /api/materiales
-// Solo Coordinador puede registrar materiales
+// ==========================================
+// CONSULTAR PROVEEDORES DE UN MATERIAL
+// ==========================================
+
+router.get(
+  "/:id_material/proveedores",
+  verificarToken,
+  obtenerProveedoresPorMaterial
+);
+
+// ==========================================
+// CREAR MATERIAL
+// ==========================================
+
 router.post(
   "/",
   verificarToken,
@@ -24,8 +40,10 @@ router.post(
   crearMaterial
 );
 
-// PUT /api/materiales/:id
-// Solo Coordinador puede editar materiales
+// ==========================================
+// ACTUALIZAR MATERIAL
+// ==========================================
+
 router.put(
   "/:id",
   verificarToken,

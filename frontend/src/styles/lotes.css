@@ -1,0 +1,351 @@
+/* =========================================
+   STOCKIA - MODAL DE GESTIÓN DE LOTES
+   Diseño compacto de referencia
+========================================= */
+
+.gestion-lotes-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  box-sizing: border-box;
+  background: rgba(28, 39, 32, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.gestion-lotes-modal {
+  position: relative;
+  width: 100%;
+  max-width: 552px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 20px;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #17334a;
+  border: 1px solid #e0e7e1;
+  border-radius: 20px;
+  box-shadow: 0 18px 48px rgba(20, 45, 30, 0.18);
+  scrollbar-width: thin;
+  scrollbar-color: #cbd8ce transparent;
+}
+
+.gestion-lotes-modal::-webkit-scrollbar { width: 7px; }
+.gestion-lotes-modal::-webkit-scrollbar-thumb {
+  background: #cbd8ce;
+  border-radius: 10px;
+}
+
+.gestion-lotes-cerrar {
+  position: absolute;
+  top: 19px;
+  right: 19px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #d5dfd6;
+  border-radius: 50%;
+  background: #f0f4f0;
+  color: #00543d;
+  font-size: 19px;
+  cursor: pointer;
+}
+
+.gestion-lotes-encabezado {
+  padding-right: 42px;
+  margin-bottom: 20px;
+}
+
+.gestion-lotes-encabezado span {
+  display: block;
+  margin-bottom: 5px;
+  color: #718176;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.gestion-lotes-encabezado h2 {
+  margin: 0;
+  color: #17251c;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 750;
+}
+
+.gestion-lotes-formulario {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+  row-gap: 12px;
+}
+
+.gestion-lotes-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.gestion-lotes-campo label {
+  color: #26382d;
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 650;
+}
+
+.gestion-lotes-campo input,
+.gestion-lotes-campo select {
+  width: 100%;
+  height: 35px;
+  min-width: 0;
+  padding: 0 11px;
+  box-sizing: border-box;
+  border: 1px solid #cbd8ce;
+  border-radius: 10px;
+  outline: none;
+  background: #ffffff;
+  color: #26382d;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.gestion-lotes-campo input:focus,
+.gestion-lotes-campo select:focus {
+  border-color: #08734f;
+  box-shadow: 0 0 0 2px rgba(0, 84, 61, .10);
+}
+
+.gestion-lotes-codigo { grid-column: 1 / -1; }
+
+.gestion-lotes-codigo-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px;
+  min-width: 0;
+}
+
+.gestion-lotes-codigo-fila input { min-width: 0; }
+
+.gestion-lotes-btn-camara {
+  min-height: 35px;
+  padding: 0 13px;
+  border: 1px solid #cbd8ce;
+  border-radius: 22px;
+  background: #f0f4f0;
+  color: #00543d;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gestion-lotes-btn-camara:hover { background: #e3ebe5; }
+
+.gestion-lotes-acciones {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.gestion-lotes-btn-cancelar,
+.gestion-lotes-btn-guardar {
+  min-height: 35px;
+  padding: 0 18px;
+  border-radius: 22px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gestion-lotes-btn-cancelar {
+  border: 1px solid #cbd8ce;
+  background: #f0f4f0;
+  color: #26382d;
+}
+
+.gestion-lotes-btn-cancelar:hover { background: #e3ebe5; }
+
+.gestion-lotes-btn-guardar {
+  border: 1px solid #00543d;
+  background: #00543d;
+  color: #ffffff;
+}
+
+.gestion-lotes-btn-guardar:hover:not(:disabled) {
+  border-color: #08734f;
+  background: #08734f;
+}
+
+.gestion-lotes-btn-guardar:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.gestion-lotes-separador {
+  height: 1px;
+  margin: 20px 0 13px;
+  background: #e2e9e3;
+}
+
+.gestion-lotes-lista-encabezado {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 9px;
+}
+
+.gestion-lotes-lista-encabezado h3 {
+  margin: 0;
+  color: #17251c;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.gestion-lotes-lista-encabezado > span {
+  min-width: 21px;
+  height: 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: #cce9d7;
+  color: #00543d;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.gestion-lotes-vacio {
+  margin: 14px 0 4px;
+  color: #536b83;
+  font-size: 12px;
+}
+
+.gestion-lotes-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gestion-lotes-item {
+  padding: 12px 13px;
+  border: 1px solid #d7e1d8;
+  border-radius: 14px;
+  background: #f0f4f0;
+}
+
+.gestion-lotes-item-superior {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.gestion-lotes-identificacion,
+.gestion-lotes-estados {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gestion-lotes-identificacion strong {
+  color: #17334a;
+  font-size: 11px;
+}
+
+.gestion-lotes-identificacion > span {
+  padding: 3px 8px;
+  border: 1px solid #d7e1d8;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #26382d;
+  font-size: 9px;
+}
+
+.gestion-lotes-estado,
+.gestion-lotes-revision {
+  padding: 4px 9px;
+  border-radius: 12px;
+  font-size: 9px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.gestion-lotes-estado.por-vencer {
+  background: #fbdcda;
+  color: #a52c28;
+}
+
+.gestion-lotes-estado.vencido {
+  background: #f5caca;
+  color: #922222;
+}
+
+.gestion-lotes-estado.vigente {
+  background: #dcefe2;
+  color: #17633f;
+}
+
+.gestion-lotes-revision.activo {
+  background: #cce9d7;
+  color: #00543d;
+}
+
+.gestion-lotes-revision.bloqueado {
+  background: #e9eeea;
+  color: #526158;
+}
+
+.gestion-lotes-item-datos {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+.gestion-lotes-item-datos div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.gestion-lotes-item-datos span {
+  color: #536b83;
+  font-size: 9px;
+}
+
+.gestion-lotes-item-datos strong {
+  color: #17334a;
+  font-size: 10px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .gestion-lotes-overlay { padding: 10px; }
+  .gestion-lotes-modal { max-height: 94vh; padding: 18px; border-radius: 17px; }
+  .gestion-lotes-formulario { column-gap: 10px; }
+  .gestion-lotes-codigo-fila { grid-template-columns: minmax(0, 1fr); }
+  .gestion-lotes-btn-camara { width: 100%; }
+}
+
+@media (max-width: 380px) {
+  .gestion-lotes-formulario { grid-template-columns: 1fr; }
+  .gestion-lotes-codigo { grid-column: auto; }
+  .gestion-lotes-item-superior { align-items: flex-start; flex-direction: column; }
+  .gestion-lotes-item-datos { gap: 6px; }
+}

@@ -1,0 +1,330 @@
+/* ==========================================
+   STOCKIA - CONTROL E IDENTIFICADORES POR SERIE
+   Diseño integrado al modal de edición de material
+========================================== */
+
+.editar-material-controles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0 14px;
+}
+
+.editar-material-control-card {
+  min-width: 0;
+  min-height: 76px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  box-sizing: border-box;
+  border: 1px solid #d9e2da;
+  border-radius: 13px;
+  background: #f0f3ee;
+  cursor: pointer;
+}
+
+.editar-material-control-card.activo {
+  border-color: #a9c9b2;
+  background: #eef7ef;
+}
+
+.editar-material-control-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.editar-material-control-texto strong {
+  color: #17251c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.editar-material-control-texto small {
+  color: #617469;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.editar-material-control-card input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin: 1px 0 0;
+  accent-color: #00543d;
+  cursor: pointer;
+}
+
+.gestion-series-seccion {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e9e3;
+}
+
+.gestion-series-encabezado { margin-bottom: 10px; }
+
+.gestion-series-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.gestion-series-titulo h3 {
+  margin: 0;
+  color: #17251c;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.gestion-series-titulo > span {
+  min-width: 19px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border-radius: 12px;
+  background: #cce9d7;
+  color: #00543d;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.gestion-series-encabezado p {
+  margin: 0;
+  color: #617469;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.gestion-series-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.gestion-series-item {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #d7e1d8;
+  border-radius: 13px;
+  background: #f0f4f0;
+}
+
+.gestion-series-item-encabezado,
+.gestion-series-item-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gestion-series-item-encabezado { margin-bottom: 9px; }
+
+.gestion-series-item-titulo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gestion-series-item-titulo strong {
+  color: #17334a;
+  font-size: 10px;
+}
+
+.gestion-series-temporal {
+  padding: 3px 7px;
+  border-radius: 10px;
+  background: #fff0cf;
+  color: #805719;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.gestion-series-estado {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 12px;
+  font-size: 9px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.gestion-series-estado.disponible {
+  background: #cce9d7;
+  color: #00543d;
+}
+
+.gestion-series-estado.prestado {
+  background: #fbdcda;
+  color: #a52c28;
+}
+
+.gestion-series-estado.no-disponible {
+  background: #f8e8c9;
+  color: #805719;
+}
+
+.gestion-series-campos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gestion-series-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gestion-series-campo label {
+  color: #536b83;
+  font-size: 8px;
+  line-height: 1.3;
+}
+
+.gestion-series-campo input,
+.gestion-series-campo select {
+  width: 100%;
+  min-width: 0;
+  height: 27px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid #cbd8ce;
+  border-radius: 9px;
+  outline: none;
+  background: #ffffff;
+  color: #17334a;
+  font-family: inherit;
+  font-size: 9px;
+}
+
+.gestion-series-campo input:focus,
+.gestion-series-campo select:focus {
+  border-color: #08734f;
+  box-shadow: 0 0 0 2px rgba(0, 84, 61, .09);
+}
+
+.gestion-series-campo input:disabled,
+.gestion-series-campo select:disabled {
+  background: #e8ece8;
+  color: #68766d;
+  cursor: not-allowed;
+}
+
+.gestion-series-item-pie {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #dce5dd;
+}
+
+.gestion-series-item-pie small {
+  min-width: 0;
+  color: #536b83;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.gestion-series-item-pie small.bloqueada { color: #a52c28; }
+
+.gestion-series-btn-guardar {
+  flex: 0 0 auto;
+  min-height: 25px;
+  padding: 0 12px;
+  border: 1px solid #cce9d7;
+  border-radius: 18px;
+  background: #cce9d7;
+  color: #00543d;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gestion-series-btn-guardar:hover:not(:disabled) { background: #b9dfc6; }
+.gestion-series-btn-guardar:disabled { opacity: .55; cursor: not-allowed; }
+
+.gestion-series-mensaje {
+  margin: 12px 0 4px;
+  color: #536b83;
+  font-size: 10px;
+}
+
+@media (max-width: 600px) {
+  .editar-material-controles { grid-template-columns: 1fr; }
+  .gestion-series-campos { grid-template-columns: 1fr; }
+  .gestion-series-item-pie { align-items: flex-start; flex-direction: column; }
+  .gestion-series-btn-guardar { align-self: flex-end; }
+}
+
+/* ==========================================
+   MODAL DE EDICIÓN MÁS ANCHO
+   Solo afecta al modal que contiene los identificadores por serie.
+========================================== */
+.editar-material-modal:has(.gestion-series-seccion) {
+  width: min(900px, calc(100vw - 48px)) !important;
+  max-width: 900px !important;
+}
+
+@media (max-width: 700px) {
+  .editar-material-modal:has(.gestion-series-seccion) {
+    width: calc(100vw - 24px) !important;
+    max-width: none !important;
+  }
+}
+
+/* ==========================================
+   LECTOR DE CÓDIGOS PARA IDENTIFICADORES
+========================================== */
+.gestion-series-codigo-fila {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gestion-series-codigo-fila input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gestion-series-btn-escanear {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #b9d9c4;
+  border-radius: 9px;
+  background: #e1f1e6;
+  color: #00543d;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gestion-series-btn-escanear:hover:not(:disabled) {
+  background: #cce9d7;
+}
+
+.gestion-series-btn-escanear:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .gestion-series-codigo-fila {
+    flex-wrap: wrap;
+  }
+
+  .gestion-series-btn-escanear {
+    width: 100%;
+  }
+}

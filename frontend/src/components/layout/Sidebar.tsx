@@ -1,6 +1,3 @@
-//sidebar le da la pagina depende del rol del usuario, 
-// si es coordinador o instructor, se le mostrara 
-// diferentes opciones de menu
 
 import { Link } from "react-router-dom";
 
@@ -10,8 +7,12 @@ function Sidebar() {
   let rol = "";
 
   if (usuarioGuardado) {
-    const usuario = JSON.parse(usuarioGuardado);
-    rol = usuario.rol;
+    try {
+      const usuario = JSON.parse(usuarioGuardado);
+      rol = usuario.rol;
+    } catch (error) {
+      console.error("Error al leer el usuario:", error);
+    }
   }
 
   return (
@@ -47,6 +48,14 @@ function Sidebar() {
             Materiales
           </Link>
         </li>
+
+        {(rol === "Coordinador" || rol === "Instructor") && (
+          <li>
+            <Link to="/lotes">
+              Gestión de lotes
+            </Link>
+          </li>
+        )}
 
       </ul>
     </aside>

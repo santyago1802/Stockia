@@ -6,105 +6,75 @@
    MODAL DE MENSAJES
 ================================= */
 
-/* =================================
-   MODAL DE RESULTADO
-================================= */
-
 .mensaje-overlay {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
-
   display: flex;
   justify-content: center;
   align-items: center;
-
   padding: 20px;
   box-sizing: border-box;
-
   background: rgba(220, 226, 220, 0.82);
   backdrop-filter: blur(5px);
-
   z-index: 3000;
 }
 
-/* Ventana */
 .mensaje-box {
   width: 100%;
   max-width: 440px;
-
   padding: 20px;
-
   background: #ffffff;
   border: 1px solid #e2e8e3;
   border-radius: 17px;
-
   box-shadow: 0 20px 45px rgba(20, 45, 30, 0.18);
-
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-
   box-sizing: border-box;
   text-align: center;
 }
 
-/* Círculo del icono */
 .mensaje-icono {
   width: 40px;
   height: 40px;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   margin-bottom: 2px;
-
   background: #cce9d7;
   color: #24704c;
-
   border-radius: 50%;
-
   font-size: 22px;
   font-weight: 800;
 }
 
-/* Título */
 .mensaje-box h2 {
   margin: 0;
-
   color: #17251c;
   font-size: 21px;
   font-weight: 800;
 }
 
-/* Descripción */
 .mensaje-box p {
   margin: 0 0 10px;
-
   color: #35443b;
   font-size: 14px;
   line-height: 1.5;
 }
 
-/* Resumen del préstamo */
 .mensaje-resumen {
   width: 100%;
-
   display: flex;
   justify-content: space-between;
   align-items: center;
-
   gap: 10px;
-
   padding: 14px;
-
   background: #f0f4f1;
   border: 1px solid #d0dbd2;
   border-radius: 11px;
-
   box-sizing: border-box;
   text-align: left;
 }
@@ -129,35 +99,25 @@
 
 .mensaje-cantidad {
   flex-shrink: 0;
-
   padding: 6px 10px;
-
   background: #cce9d7;
   color: #286c4c;
-
   border-radius: 20px;
-
   font-size: 11px;
   font-weight: 700;
 }
 
-/* Botón aceptar */
 .btn-mensaje {
   width: 100%;
   min-height: 43px;
-
   margin-top: 10px;
   padding: 11px 20px;
-
   background: #00543d;
   color: #ffffff;
-
   border: none;
   border-radius: 10px;
-
   font-size: 13px;
   font-weight: 700;
-
   cursor: pointer;
   transition: background 0.2s ease;
 }
@@ -166,7 +126,6 @@
   background: #08734f;
 }
 
-/* Error */
 .mensaje-box.error .mensaje-icono {
   background: #f9dddd;
   color: #b52d2d;
@@ -176,7 +135,6 @@
   color: #b52d2d;
 }
 
-/* Responsive */
 @media (max-width: 480px) {
   .mensaje-box {
     padding: 20px 16px;
@@ -187,48 +145,34 @@
    MODAL DE CONFIRMACIÓN DE PRÉSTAMO
 ================================= */
 
-/* Fondo */
 .confirmacion-overlay {
   position: fixed;
   inset: 0;
-
   width: 100%;
   height: 100%;
-
   display: flex;
   justify-content: center;
   align-items: center;
-
   padding: 20px;
   box-sizing: border-box;
-
   background: rgba(225, 230, 225, 0.82);
   backdrop-filter: blur(5px);
-
   z-index: 2500;
 }
 
-/* Ventana */
 .confirmacion-modal {
   position: relative;
-
   width: 100%;
   max-width: 440px;
-
   padding: 30px 20px 20px;
-
   background: #ffffff;
   border: 1px solid #e2e8e3;
   border-radius: 17px;
-
   box-shadow: 0 20px 45px rgba(20, 45, 30, 0.18);
-
   display: flex;
   flex-direction: column;
   gap: 18px;
-
   box-sizing: border-box;
-
   animation: aparecerConfirmacion 0.2s ease-out;
 }
 
@@ -244,27 +188,20 @@
   }
 }
 
-/* Cerrar */
 .confirmacion-cerrar {
   position: absolute;
   top: 19px;
   right: 23px;
-
   width: 28px;
   height: 28px;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   padding: 0;
-
   background: transparent;
   border: none;
-
   color: #34443a;
   font-size: 23px;
-
   cursor: pointer;
 }
 
@@ -272,12 +209,10 @@
   color: #1b6331;
 }
 
-/* Encabezado */
 .confirmacion-encabezado {
   display: flex;
   flex-direction: column;
   gap: 4px;
-
   padding-right: 25px;
 }
 
@@ -289,16 +224,13 @@
 
 .confirmacion-encabezado h2 {
   margin: 0;
-
   color: #17251c;
   font-size: 21px;
   font-weight: 800;
 }
 
-/* Pregunta */
 .confirmacion-pregunta {
   margin: 3px 0 0;
-
   color: #29372e;
   font-size: 14px;
   line-height: 1.5;
@@ -309,14 +241,11 @@
   font-weight: 700;
 }
 
-/* Resumen del material */
 .confirmacion-resumen {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 15px;
-
   padding: 15px;
-
   background: #f0f4f1;
   border: 1px solid #d0dbd2;
   border-radius: 12px;
@@ -326,7 +255,6 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-
   min-width: 0;
 }
 
@@ -339,32 +267,25 @@
   color: #17251c;
   font-size: 13px;
   font-weight: 700;
-
   overflow-wrap: anywhere;
 }
 
-/* Acciones */
 .confirmacion-acciones {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-
   margin-top: 1px;
 }
 
-/* Botón cancelar */
 .confirmacion-btn-cancelar {
   min-height: 43px;
   padding: 10px;
-
   background: #e9eeea;
   border: 1px solid #cbd5ce;
   border-radius: 10px;
-
   color: #17251c;
   font-size: 12px;
   font-weight: 700;
-
   cursor: pointer;
   transition: background 0.2s ease;
 }
@@ -373,19 +294,15 @@
   background: #dce5df;
 }
 
-/* Botón confirmar */
 .confirmacion-btn-confirmar {
   min-height: 43px;
   padding: 10px;
-
   background: #00543d;
   border: none;
   border-radius: 10px;
-
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
-
   cursor: pointer;
   transition: background 0.2s ease;
 }
@@ -393,10 +310,6 @@
 .confirmacion-btn-confirmar:hover {
   background: #08734f;
 }
-
-/* =================================
-   RESPONSIVE
-================================= */
 
 @media (max-width: 480px) {
   .confirmacion-modal {
@@ -429,26 +342,20 @@
 
 .btn-confirmar {
   padding: 10px 20px;
-
   background: var(--color-primary);
   color: var(--color-black);
-
   border: none;
   border-radius: 20px;
-
   font-weight: bold;
   cursor: pointer;
 }
 
 .mensaje-box .btn-cancelar {
   padding: 10px 20px;
-
   background: var(--color-black);
   color: var(--color-white);
-
   border: none;
   border-radius: 20px;
-
   font-weight: bold;
   cursor: pointer;
 }
@@ -458,11 +365,498 @@
   opacity: 0.8;
 }
 
-/* Estados */
 .mensaje-box.error h2 {
   color: var(--color-danger);
 }
 
 .mensaje-box.exito h2 {
   color: var(--color-success);
+}
+
+/* =========================================
+   MODAL DE SOLICITUD DE MATERIAL
+========================================= */
+
+.solicitud-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  box-sizing: border-box;
+  background: rgba(24, 35, 29, 0.48);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.solicitud-modal {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  max-height: min(92vh, 620px);
+  overflow-y: auto;
+  padding: 20px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: #ffffff;
+  border: 1px solid #e1e8e2;
+  border-radius: 20px;
+  box-shadow: 0 18px 48px rgba(15, 35, 25, 0.2);
+  color: #17251c;
+  scrollbar-width: thin;
+  scrollbar-color: #c8d2cb transparent;
+}
+
+.solicitud-modal::-webkit-scrollbar {
+  width: 7px;
+}
+
+.solicitud-modal::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.solicitud-modal::-webkit-scrollbar-thumb {
+  background: #c8d2cb;
+  border-radius: 10px;
+}
+
+.solicitud-cerrar {
+  position: absolute;
+  top: 19px;
+  right: 19px;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d7e0d8;
+  border-radius: 50%;
+  background: #f2f5f1;
+  color: #26382d;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.solicitud-cerrar:hover {
+  background: #e4eee6;
+  color: #00543d;
+}
+
+.solicitud-encabezado {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 38px;
+}
+
+.solicitud-encabezado span {
+  color: #718176;
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.solicitud-encabezado h2 {
+  margin: 0;
+  color: #17251c;
+  font-size: 23px;
+  line-height: 1.15;
+  font-weight: 800;
+}
+
+.solicitud-material-info {
+  width: 100%;
+  min-width: 0;
+  padding: 13px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #f0f4f0;
+  border: 1px solid #d7e1d8;
+  border-radius: 13px;
+}
+
+.solicitud-material-info > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.solicitud-material-info h3 {
+  margin: 0;
+  color: #17251c;
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.solicitud-material-info p {
+  margin: 0;
+  color: #63746a;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.solicitud-material-info p strong {
+  color: #17251c;
+  font-weight: 800;
+}
+
+.solicitud-disponibilidad {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border-radius: 20px;
+  background: #ccebd4;
+  color: #17633f;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+/* Campos del modal */
+
+.solicitud-cantidad {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 7px;
+  row-gap: 7px;
+}
+
+.solicitud-cantidad > label,
+.solicitud-cantidad > input,
+.solicitud-cantidad > select,
+.solicitud-cantidad > small,
+.solicitud-cantidad > div {
+  grid-column: 1 / -1;
+}
+
+.solicitud-cantidad > label {
+  margin: 0;
+  color: #26382d;
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.solicitud-cantidad input,
+.solicitud-cantidad select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 11px;
+  box-sizing: border-box;
+  border: 1px solid #cbd8ce;
+  border-radius: 10px;
+  outline: none;
+  background: #ffffff;
+  color: #26382d;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.3;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.solicitud-cantidad input::placeholder {
+  color: #89958d;
+  opacity: 1;
+}
+
+.solicitud-cantidad input:focus,
+.solicitud-cantidad select:focus {
+  border-color: #08734f;
+  box-shadow: 0 0 0 2px rgba(0, 84, 61, 0.12);
+}
+
+.solicitud-cantidad > button {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border: 1px solid #cbd8ce;
+  border-radius: 22px;
+  background: #f0f4f0;
+  color: #00543d;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.solicitud-cantidad > button:hover:not(:disabled) {
+  background: #e2eee5;
+  border-color: #b6cbbd;
+}
+
+.solicitud-cantidad > button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.solicitud-cantidad > button span {
+  margin-right: 4px;
+}
+
+.solicitud-cantidad > small {
+  color: #63746a;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+/* Botones de cámara y búsqueda */
+
+.solicitud-cantidad > div {
+  min-width: 0;
+}
+
+.solicitud-cantidad > div > button {
+  width: 100%;
+}
+
+/* Acciones inferiores */
+
+.solicitud-acciones {
+  width: 100%;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e9e3;
+}
+
+.solicitud-btn-confirmar,
+.solicitud-btn-cancelar {
+  min-height: 36px;
+  padding: 9px 16px;
+  box-sizing: border-box;
+  border-radius: 22px;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.solicitud-acciones .solicitud-btn-confirmar {
+  flex: 0 0 auto;
+  border: 1px solid #00543d;
+  background: #00543d;
+  color: #ffffff;
+}
+
+.solicitud-acciones .solicitud-btn-confirmar:hover:not(:disabled) {
+  background: #08734f;
+  border-color: #08734f;
+}
+
+.solicitud-acciones .solicitud-btn-cancelar {
+  flex: 0 0 auto;
+  border: 1px solid #cbd8ce;
+  background: #f0f4f0;
+  color: #26382d;
+}
+
+.solicitud-acciones .solicitud-btn-cancelar:hover {
+  background: #e3ebe4;
+}
+
+.solicitud-acciones button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Cámara */
+
+.solicitud-modal video {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #111111;
+}
+
+.solicitud-modal > p {
+  margin: 0;
+  color: #63746a;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.solicitud-modal > .solicitud-btn-cancelar {
+  width: 100%;
+  border: 1px solid #cbd8ce;
+  background: #f0f4f0;
+  color: #26382d;
+}
+
+/* =========================================
+   RESPONSIVE - MODAL DE SOLICITUD
+========================================= */
+
+@media (max-width: 480px) {
+  .solicitud-overlay {
+    padding: 12px;
+  }
+
+  .solicitud-modal {
+    max-width: 420px;
+    max-height: 94vh;
+    padding: 18px;
+    gap: 12px;
+    border-radius: 18px;
+  }
+
+  .solicitud-encabezado h2 {
+    font-size: 22px;
+  }
+
+  .solicitud-material-info {
+    padding: 12px;
+  }
+
+  .solicitud-acciones {
+    gap: 7px;
+  }
+
+  .solicitud-acciones .solicitud-btn-confirmar,
+  .solicitud-acciones .solicitud-btn-cancelar {
+    padding: 9px 13px;
+  }
+}
+
+@media (max-width: 350px) {
+  .solicitud-modal {
+    padding: 15px;
+  }
+
+  .solicitud-acciones .solicitud-btn-confirmar,
+  .solicitud-acciones .solicitud-btn-cancelar {
+    padding: 8px 10px;
+    font-size: 9px;
+  }
+}
+
+/* =========================================
+   AJUSTE FINAL - MODAL SOLICITAR
+========================================= */
+
+/* Modal un poco más ancho */
+.solicitud-modal {
+  max-width: 440px;
+}
+
+/* Campos del formulario */
+.solicitud-cantidad {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 7px;
+  row-gap: 7px;
+}
+
+/* Etiquetas e inputs ocupan todo el ancho */
+.solicitud-cantidad > label,
+.solicitud-cantidad > input,
+.solicitud-cantidad > select,
+.solicitud-cantidad > small {
+  grid-column: 1 / -1;
+}
+
+/* Botón de cámara y botón de búsqueda */
+.solicitud-cantidad > button {
+  grid-column: auto;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Contenedor del botón de búsqueda */
+.solicitud-cantidad > div:has(> button) {
+  grid-column: auto;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Botones dentro del contenedor */
+.solicitud-cantidad > div:has(> button) > button {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Mantener el modal adaptable */
+@media (max-width: 480px) {
+  .solicitud-modal {
+    width: 100%;
+    max-width: 440px;
+  }
+}
+
+/* =========================================
+   BOTONES DE CÁMARA Y BÚSQUEDA DE LOTES
+========================================= */
+
+.solicitud-botones-codigo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.solicitud-botones-codigo button {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 9px 8px;
+  border-radius: 22px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.solicitud-btn-camara {
+  background: #f0f4f1;
+  color: #00543d;
+  border: 1px solid #cbd8ce;
+}
+
+.solicitud-btn-camara:hover {
+  background: #e3ebe5;
+}
+
+.solicitud-btn-buscar {
+  background: #cce9d7;
+  color: #00543d;
+  border: 1px solid #cce9d7;
+}
+
+.solicitud-btn-buscar:hover {
+  background: #b8dfc7;
+}
+
+.solicitud-btn-buscar:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }

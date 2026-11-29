@@ -85,7 +85,7 @@ const buscarLotesPorCodigo = async (codigo_producto) => {
       CASE
         WHEN l.fecha_vencimiento < CURRENT_DATE
           THEN FALSE
-        WHEN l.estado_revision <> 'activo'
+        WHEN l.estado_revision IS DISTINCT FROM 'activo'
           THEN FALSE
         WHEN l.cantidad_disponible <= 0
           THEN FALSE
@@ -132,9 +132,83 @@ const crearLote = async ({
   try {
     await cliente.query("BEGIN");
 
-    // Verificar proveedor, material y control de vencimiento.
-    // Se bloquea el registro para evitar asignaciones simultáneas
-    // que superen las existencias disponibles.
+    // ==========================================
+    // 1. VALIDAR DATOS RECIBIDOS
+    // ==========================================
+
+    if (
+      !Number.isInteger(Number(id_detalle_proveedor)) ||
+      Number(id_detalle_proveedor) <= 0
+    ) {
+      const error = new Error(
+        "El registro del proveedor no es válido"
+      );
+      error.status = 400;
+      throw error;
+    }
+
+    if (
+      !codigo_producto ||
+      typeof codigo_producto !== "string" ||
+      codigo_producto.trim().length === 0 ||
+      codigo_producto.length > 150
+    ) {
+      const error = new Error(
+        "Debes registrar un código original válido"
+      );
+      error.status = 400;
+      throw error;
+    }
+
+    if (!["QR", "barras"].includes(tipo_codigo)) {
+      const error = new Error(
+        "El tipo de código debe ser QR o barras"
+      );
+      error.status = 400;
+      throw error;
+    }
+
+    if (
+      !Number.isInteger(Number(cantidad_disponible)) ||
+      Number(cantidad_disponible) <= 0
+    ) {
+      const error = new Error(
+        "La cantidad del lote debe ser un entero mayor que cero"
+      );
+      error.status = 400;
+      throw error;
+    }
+
+    // Validar formato y existencia de la fecha.
+    if (
+      typeof fecha_vencimiento !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(fecha_vencimiento)
+    ) {
+      const error = new Error(
+        "La fecha de vencimiento debe tener el formato YYYY-MM-DD"
+      );
+      error.status = 400;
+      throw error;
+    }
+
+    const fechaValidada = new Date(
+      `${fecha_vencimiento}T00:00:00.000Z`
+    );
+
+    if (
+      Number.isNaN(fechaValidada.getTime()) ||
+      fechaValidada.toISOString().slice(0, 10) !== fecha_vencimiento
+    ) {
+      const error = new Error(
+        "La fecha de vencimiento no es válida"
+      );
+      error.status = 400;
+      throw error;
+    }
+
+    // ==========================================
+    // 2. BLOQUEAR Y CONSULTAR INVENTARIO GENERAL
+    // ==========================================
 
     const detalle = await cliente.query(
       `
@@ -161,7 +235,6 @@ const crearLote = async ({
       const error = new Error(
         "No se encontró el registro del proveedor y material"
       );
-
       error.status = 404;
       throw error;
     }
@@ -172,13 +245,13 @@ const crearLote = async ({
       const error = new Error(
         "Este material no tiene activado el control de vencimiento"
       );
-
       error.status = 400;
       throw error;
     }
 
-    // Consultar cantidades que ya están distribuidas en lotes.
-    // No se suman nuevamente al inventario general.
+    // ==========================================
+    // 3. CONSULTAR CANTIDAD YA ASIGNADA A LOTES
+    // ==========================================
 
     const asignacion = await cliente.query(
       `
@@ -201,6 +274,10 @@ const crearLote = async ({
 
     const cantidadNueva = Number(cantidad_disponible);
 
+    // ==========================================
+    // 4. VALIDAR QUE NO SE SUPERE EL INVENTARIO
+    // ==========================================
+
     if (
       cantidadAsignada + cantidadNueva >
       cantidadGeneral
@@ -215,7 +292,13 @@ const crearLote = async ({
       throw error;
     }
 
+    // ==========================================
+    // 5. REGISTRAR EL LOTE
+    // ==========================================
+
     // Los lotes que ya llegan vencidos quedan bloqueados.
+    // Los demás quedan activos para su revisión y uso.
+
     const resultado = await cliente.query(
       `
       INSERT INTO lote_material (
@@ -244,10 +327,10 @@ const crearLote = async ({
       `,
       [
         id_detalle_proveedor,
-        codigo_producto,
+        codigo_producto.trim(),
         tipo_codigo,
         fecha_vencimiento,
-        cantidad_disponible,
+        cantidadNueva,
       ]
     );
 

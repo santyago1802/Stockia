@@ -10,6 +10,7 @@ import Homepages from "../pages/Homepages";
 import ProtectedRoute from "./ProtectedRoute";
 import Movimientos from "../pages/Movimientos";
 import Perfil from "../pages/Perfil";
+import Lotes from "../pages/Lotes";
 
 function AppRoutes() {
   return (
@@ -19,13 +20,13 @@ function AppRoutes() {
         {/* Inicio de sesión */}
         <Route path="/" element={<Login />} />
 
-        {/* Recuperación de contraseña: ruta pública */}
+        {/* Recuperación de contraseña */}
         <Route
           path="/reset-password"
           element={<NuevaContraseña />}
         />
 
-        {/* Dashboard: solo Coordinador */}
+        {/* Dashboard: Coordinador */}
         <Route
           path="/dashboard"
           element={
@@ -35,7 +36,7 @@ function AppRoutes() {
           }
         />
 
-        {/* Usuarios: solo Coordinador */}
+        {/* Usuarios: Coordinador */}
         <Route
           path="/usuarios"
           element={
@@ -45,7 +46,7 @@ function AppRoutes() {
           }
         />
 
-        {/* Devoluciones: solo Instructor */}
+        {/* Devoluciones: Instructor */}
         <Route
           path="/devoluciones"
           element={
@@ -65,7 +66,17 @@ function AppRoutes() {
           }
         />
 
-        {/* Movimientos: solo Coordinador */}
+        {/* Gestión y consulta de lotes: ambos roles */}
+        <Route
+          path="/lotes"
+          element={
+            <ProtectedRoute>
+              <Lotes />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Movimientos: Coordinador */}
         <Route
           path="/movimientos"
           element={
@@ -75,7 +86,7 @@ function AppRoutes() {
           }
         />
 
-        {/* Mi perfil: Coordinador e Instructor */}
+        {/* Perfil: ambos roles */}
         <Route
           path="/perfil"
           element={

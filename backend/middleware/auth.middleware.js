@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 
 const verificarToken = (req, res, next) => {
   const authorization = req.headers.authorization;
+  console.log("AUTHORIZATION RECIBIDO:", authorization ? "SÍ" : "NO");
 
   if (!authorization) {
     return res.status(401).json({

@@ -1,18 +1,26 @@
 const materialModel = require("../models/material.model");
 
-// Obtener materiales
+// ==========================================
+// OBTENER MATERIALES
+// ==========================================
+
 const obtenerMateriales = () => {
   return materialModel.obtenerMateriales();
 };
 
-// Crear material
+// ==========================================
+// CREAR MATERIAL
+// ==========================================
+
 const crearMaterial = (
   nombre_material,
   descripcion_material,
   id_categoria,
   id_proveedor,
   stock_minimo,
-  cantidad
+  cantidad,
+  controla_vencimiento,
+  controla_serie = false
 ) => {
   return materialModel.crearMaterial(
     nombre_material,
@@ -20,29 +28,51 @@ const crearMaterial = (
     id_categoria,
     id_proveedor,
     stock_minimo,
-    cantidad
+    cantidad,
+    controla_vencimiento,
+    controla_serie
   );
 };
 
-// Actualizar material
+// ==========================================
+// ACTUALIZAR MATERIAL
+// ==========================================
+
 const actualizarMaterial = (
   id,
   nombre_material,
   descripcion_material,
   id_categoria,
-  stock_minimo
+  stock_minimo,
+  controla_vencimiento,
+  controla_serie = false
 ) => {
   return materialModel.actualizarMaterial(
     id,
     nombre_material,
     descripcion_material,
     id_categoria,
-    stock_minimo
+    stock_minimo,
+    controla_vencimiento,
+    controla_serie
   );
 };
+
+// ==========================================
+// CONSULTAR PROVEEDORES POR MATERIAL
+// ==========================================
+
+const obtenerProveedoresPorMaterial = (id_material) => {
+  return materialModel.obtenerProveedoresPorMaterial(id_material);
+};
+
+// ==========================================
+// EXPORTAR FUNCIONES
+// ==========================================
 
 module.exports = {
   obtenerMateriales,
   crearMaterial,
   actualizarMaterial,
+  obtenerProveedoresPorMaterial,
 };

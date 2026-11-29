@@ -1,21 +1,29 @@
+
 const materialService = require("../services/material.service");
 
-// Obtener materiales
+// ==========================================
+// OBTENER TODOS LOS MATERIALES
+// ==========================================
+
 const obtenerMateriales = async (req, res) => {
   try {
     const materiales = await materialService.obtenerMateriales();
 
-    res.json(materiales);
+    return res.json(materiales);
+
   } catch (error) {
     console.error("Error al obtener materiales:", error);
 
-    res.status(error.status || 500).json({
-      mensaje: error.message || "No se pudieron consultar los materiales",
+    return res.status(500).json({
+      mensaje: "No se pudieron obtener los materiales",
     });
   }
 };
 
-// Registrar material
+// ==========================================
+// CREAR MATERIAL
+// ==========================================
+
 const crearMaterial = async (req, res) => {
   try {
     const {
@@ -25,81 +33,79 @@ const crearMaterial = async (req, res) => {
       id_proveedor,
       stock_minimo,
       cantidad,
+      controla_vencimiento,
+      controla_serie,
     } = req.body;
 
-    // Validar nombre
     if (
-      typeof nombre_material !== "string" ||
-      nombre_material.trim().length === 0
+      !nombre_material ||
+      !id_categoria ||
+      !id_proveedor ||
+      stock_minimo === undefined ||
+      cantidad === undefined
     ) {
       return res.status(400).json({
-        mensaje: "El nombre del material es obligatorio",
+        mensaje: "Todos los campos obligatorios deben estar completos",
       });
     }
 
-    // Validar categoría
     if (
-      !Number.isInteger(Number(id_categoria)) ||
-      Number(id_categoria) <= 0
+      controla_vencimiento !== undefined &&
+      typeof controla_vencimiento !== "boolean"
     ) {
       return res.status(400).json({
-        mensaje: "La categoría seleccionada no es válida",
+        mensaje: "El campo controla_vencimiento debe ser verdadero o falso",
       });
     }
 
-    // Validar proveedor
     if (
-      !Number.isInteger(Number(id_proveedor)) ||
-      Number(id_proveedor) <= 0
+      controla_serie !== undefined &&
+      typeof controla_serie !== "boolean"
     ) {
       return res.status(400).json({
-        mensaje: "El proveedor seleccionado no es válido",
+        mensaje: "El campo controla_serie debe ser verdadero o falso",
       });
     }
 
-    // Validar stock mínimo
-    if (
-      !Number.isInteger(Number(stock_minimo)) ||
-      Number(stock_minimo) < 0
-    ) {
+    const controlaVencimientoFinal = controla_vencimiento ?? false;
+    const controlaSerieFinal = controla_serie ?? false;
+
+    if (controlaVencimientoFinal && controlaSerieFinal) {
       return res.status(400).json({
-        mensaje: "El stock mínimo debe ser un número entero mayor o igual a 0",
+        mensaje:
+          "Un material no puede tener simultáneamente control de vencimiento y control por número de serie.",
       });
     }
 
-    // Validar cantidad
-    if (
-      !Number.isInteger(Number(cantidad)) ||
-      Number(cantidad) < 0
-    ) {
-      return res.status(400).json({
-        mensaje: "La cantidad debe ser un número entero mayor o igual a 0",
-      });
-    }
-
-    const id_material = await materialService.crearMaterial(
-      nombre_material.trim(),
-      descripcion_material?.trim() || "",
-      Number(id_categoria),
-      Number(id_proveedor),
-      Number(stock_minimo),
-      Number(cantidad)
+    const nuevoMaterial = await materialService.crearMaterial(
+      nombre_material,
+      descripcion_material,
+      id_categoria,
+      id_proveedor,
+      stock_minimo,
+      cantidad,
+      controlaVencimientoFinal,
+      controlaSerieFinal
     );
 
-    res.status(201).json({
-      mensaje: "Material registrado correctamente",
-      id_material,
+    return res.status(201).json({
+      mensaje: "Material creado correctamente",
+      id_material: nuevoMaterial,
     });
-  } catch (error) {
-    console.error("Error al registrar material:", error);
 
-    res.status(error.status || 500).json({
-      mensaje: error.message || "No se pudo registrar el material",
+  } catch (error) {
+    console.error("Error al crear material:", error);
+
+    return res.status(error.status || 500).json({
+      mensaje: error.message || "No se pudo crear el material",
     });
   }
 };
 
-// Editar material
+// ==========================================
+// ACTUALIZAR MATERIAL
+// ==========================================
+
 const actualizarMaterial = async (req, res) => {
   try {
     const { id } = req.params;
@@ -109,67 +115,108 @@ const actualizarMaterial = async (req, res) => {
       descripcion_material,
       id_categoria,
       stock_minimo,
+      controla_vencimiento,
+      controla_serie,
     } = req.body;
 
-    // Validar ID
-    if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
-      return res.status(400).json({
-        mensaje: "El ID del material no es válido",
-      });
-    }
-
-    // Validar nombre
     if (
-      typeof nombre_material !== "string" ||
-      nombre_material.trim().length === 0
+      !nombre_material ||
+      !id_categoria ||
+      stock_minimo === undefined
     ) {
       return res.status(400).json({
-        mensaje: "El nombre del material es obligatorio",
+        mensaje: "Los campos obligatorios deben estar completos",
       });
     }
 
-    // Validar categoría
     if (
-      !Number.isInteger(Number(id_categoria)) ||
-      Number(id_categoria) <= 0
+      controla_vencimiento !== undefined &&
+      typeof controla_vencimiento !== "boolean"
     ) {
       return res.status(400).json({
-        mensaje: "La categoría seleccionada no es válida",
+        mensaje: "El campo controla_vencimiento debe ser verdadero o falso",
       });
     }
 
-    // Validar stock mínimo
     if (
-      !Number.isInteger(Number(stock_minimo)) ||
-      Number(stock_minimo) < 0
+      controla_serie !== undefined &&
+      typeof controla_serie !== "boolean"
     ) {
       return res.status(400).json({
-        mensaje: "El stock mínimo debe ser un número entero mayor o igual a 0",
+        mensaje: "El campo controla_serie debe ser verdadero o falso",
       });
     }
 
-    await materialService.actualizarMaterial(
-      Number(id),
-      nombre_material.trim(),
-      descripcion_material?.trim() || "",
-      Number(id_categoria),
-      Number(stock_minimo)
+    // El modelo conserva los valores actuales
+    // cuando alguno de los campos no viene en la petición.
+
+    const materialActualizado = await materialService.actualizarMaterial(
+      id,
+      nombre_material,
+      descripcion_material,
+      id_categoria,
+      stock_minimo,
+      controla_vencimiento,
+      controla_serie
     );
 
-    res.json({
+    return res.json({
       mensaje: "Material actualizado correctamente",
+      material: materialActualizado,
     });
-  } catch (error) {
-    console.error("Error al editar material:", error);
 
-    res.status(error.status || 500).json({
+  } catch (error) {
+    console.error("Error al actualizar material:", error);
+
+    return res.status(error.status || 500).json({
       mensaje: error.message || "No se pudo actualizar el material",
     });
   }
 };
 
+// ==========================================
+// OBTENER PROVEEDORES POR MATERIAL
+// ==========================================
+
+const obtenerProveedoresPorMaterial = async (req, res) => {
+  try {
+    const { id_material } = req.params;
+
+    if (
+      !Number.isInteger(Number(id_material)) ||
+      Number(id_material) <= 0
+    ) {
+      return res.status(400).json({
+        mensaje: "El ID del material no es válido",
+      });
+    }
+
+    const proveedores =
+      await materialService.obtenerProveedoresPorMaterial(
+        Number(id_material)
+      );
+
+    return res.json(proveedores);
+
+  } catch (error) {
+    console.error(
+      "Error al consultar proveedores del material:",
+      error
+    );
+
+    return res.status(error.status || 500).json({
+      mensaje: error.message || "No se pudieron consultar los proveedores",
+    });
+  }
+};
+
+// ==========================================
+// EXPORTAR FUNCIONES
+// ==========================================
+
 module.exports = {
   obtenerMateriales,
   crearMaterial,
   actualizarMaterial,
+  obtenerProveedoresPorMaterial,
 };
