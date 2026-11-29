@@ -125,7 +125,9 @@ const crearPrestamo = async (req, res) => {
     console.error("Error al registrar préstamo:", error);
 
     return res.status(error.status || 500).json({
-      mensaje: error.message || "No se pudo registrar el préstamo",
+      mensaje: error.status
+        ? error.message
+        : "No se pudo registrar el préstamo",
     });
   }
 };
@@ -150,7 +152,9 @@ const obtenerPrestamos = async (req, res) => {
     console.error("Error al obtener préstamos:", error);
 
     return res.status(error.status || 500).json({
-      mensaje: error.message || "No se pudieron consultar los préstamos",
+      mensaje: error.status
+        ? error.message
+        : "No se pudieron consultar los préstamos",
     });
   }
 };
@@ -176,7 +180,9 @@ const obtenerHistorialPorUsuario = async (req, res) => {
     console.error("Error al consultar historial:", error);
 
     return res.status(error.status || 500).json({
-      mensaje: error.message || "No se pudo consultar el historial",
+      mensaje: error.status
+        ? error.message
+        : "No se pudo consultar el historial",
     });
   }
 };
@@ -209,7 +215,9 @@ const devolverPrestamo = async (req, res) => {
     console.error("Error al devolver préstamo:", error);
 
     return res.status(error.status || 500).json({
-      mensaje: error.message || "Error al devolver el préstamo",
+      mensaje: error.status
+        ? error.message
+        : "Error al devolver el préstamo",
     });
   }
 };

@@ -96,8 +96,13 @@ const crearMaterial = async (req, res) => {
   } catch (error) {
     console.error("Error al crear material:", error);
 
-    return res.status(error.status || 500).json({
-      mensaje: error.message || "No se pudo crear el material",
+    const status = error.status || 500;
+
+    return res.status(status).json({
+      mensaje:
+        status >= 400 && status < 500
+          ? error.message
+          : "No se pudo crear el material",
     });
   }
 };
@@ -168,8 +173,13 @@ const actualizarMaterial = async (req, res) => {
   } catch (error) {
     console.error("Error al actualizar material:", error);
 
-    return res.status(error.status || 500).json({
-      mensaje: error.message || "No se pudo actualizar el material",
+    const status = error.status || 500;
+
+    return res.status(status).json({
+      mensaje:
+        status >= 400 && status < 500
+          ? error.message
+          : "No se pudo actualizar el material",
     });
   }
 };
@@ -204,8 +214,13 @@ const obtenerProveedoresPorMaterial = async (req, res) => {
       error
     );
 
-    return res.status(error.status || 500).json({
-      mensaje: error.message || "No se pudieron consultar los proveedores",
+    const status = error.status || 500;
+
+    return res.status(status).json({
+      mensaje:
+        status >= 400 && status < 500
+          ? error.message
+          : "No se pudieron consultar los proveedores",
     });
   }
 };
