@@ -1,3 +1,4 @@
+
 const prestamoService = require("../services/prestamo.service");
 
 // ==========================================
@@ -6,9 +7,15 @@ const prestamoService = require("../services/prestamo.service");
 
 const crearPrestamo = async (req, res) => {
   try {
-    const { id_material, cantidad, id_lote, id_serie } = req.body;
+    const {
+      id_material,
+      cantidad,
+      id_lote,
+      id_serie,
+      id_detalle_proveedor,
+    } = req.body;
 
-    // El usuario se obtiene del JWT
+    // El usuario se obtiene del JWT.
     const id_usuario = req.usuario.id_usuario;
 
     // ==========================================
@@ -63,10 +70,36 @@ const crearPrestamo = async (req, res) => {
       idSerieValidado = Number(id_serie);
     }
 
-    // No se puede enviar lote y serie simultáneamente.
+    // ==========================================
+    // VALIDAR PROVEEDOR
+    // ==========================================
+
+    let idDetalleProveedorValidado = null;
+
+    if (
+      id_detalle_proveedor !== undefined &&
+      id_detalle_proveedor !== null
+    ) {
+      if (
+        !Number.isInteger(Number(id_detalle_proveedor)) ||
+        Number(id_detalle_proveedor) <= 0
+      ) {
+        return res.status(400).json({
+          mensaje: "El proveedor seleccionado no es válido",
+        });
+      }
+
+      idDetalleProveedorValidado = Number(id_detalle_proveedor);
+    }
+
+    // ==========================================
+    // VALIDAR LOTE Y SERIE
+    // ==========================================
+
     if (idLoteValidado !== null && idSerieValidado !== null) {
       return res.status(400).json({
-        mensaje: "No puedes seleccionar un lote y un número de serie al mismo tiempo",
+        mensaje:
+          "No puedes seleccionar un lote y un número de serie al mismo tiempo",
       });
     }
 
@@ -79,7 +112,8 @@ const crearPrestamo = async (req, res) => {
       Number(id_material),
       Number(cantidad),
       idLoteValidado,
-      idSerieValidado
+      idSerieValidado,
+      idDetalleProveedorValidado
     );
 
     return res.status(201).json({
@@ -156,7 +190,6 @@ const devolverPrestamo = async (req, res) => {
     const { id } = req.params;
     const id_usuario = req.usuario.id_usuario;
 
-    // Validar ID del préstamo
     if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
       return res.status(400).json({
         mensaje: "El ID del préstamo no es válido",

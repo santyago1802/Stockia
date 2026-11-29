@@ -1,3 +1,4 @@
+
 const pool = require("../db/pool");
 
 // ==========================================
@@ -9,7 +10,8 @@ const crearPrestamo = async (
   id_material,
   cantidad,
   id_lote = null,
-  id_serie = null
+  id_serie = null,
+  id_detalle_proveedor = null
 ) => {
   const cliente = await pool.connect();
 
@@ -45,7 +47,10 @@ const crearPrestamo = async (
     const controlaSerie =
       material.rows[0].controla_serie;
 
-    // Validar cantidad.
+    // ==========================================
+    // 2. VALIDAR CANTIDAD
+    // ==========================================
+
     if (!Number.isInteger(Number(cantidad)) || Number(cantidad) <= 0) {
       const error = new Error(
         "La cantidad solicitada debe ser un número entero mayor que cero"
@@ -54,7 +59,6 @@ const crearPrestamo = async (
       throw error;
     }
 
-    // Un material no puede manejar simultáneamente lotes y series.
     if (controlaVencimiento && controlaSerie) {
       const error = new Error(
         "El material no puede tener control por lote y por serie al mismo tiempo"
@@ -63,7 +67,6 @@ const crearPrestamo = async (
       throw error;
     }
 
-    // Los materiales con vencimiento requieren lote y no usan series.
     if (controlaVencimiento && (!id_lote || id_serie)) {
       const error = new Error(
         "Debes seleccionar un lote para solicitar este material"
@@ -72,7 +75,6 @@ const crearPrestamo = async (
       throw error;
     }
 
-    // Los materiales con control por serie requieren una serie específica.
     if (controlaSerie && (!id_serie || id_lote)) {
       const error = new Error(
         "Debes seleccionar un número de serie para solicitar este material"
@@ -81,7 +83,6 @@ const crearPrestamo = async (
       throw error;
     }
 
-    // Un material serializado se presta de forma individual.
     if (controlaSerie && Number(cantidad) !== 1) {
       const error = new Error(
         "Los materiales controlados por número de serie se solicitan de una unidad a la vez"
@@ -90,7 +91,6 @@ const crearPrestamo = async (
       throw error;
     }
 
-    // Los materiales normales no deben utilizar lotes ni series.
     if (!controlaVencimiento && !controlaSerie && (id_lote || id_serie)) {
       const error = new Error(
         "Este material no utiliza control de lotes ni de números de serie"
@@ -100,8 +100,14 @@ const crearPrestamo = async (
     }
 
     // ==========================================
-    // 2. VALIDAR LOTE O NÚMERO DE SERIE
+    // 3. DETERMINAR PROVEEDOR DEL MATERIAL
     // ==========================================
+
+    let idDetalleProveedor = null;
+
+    // ------------------------------------------
+    // 3.1 MATERIAL CONTROLADO POR LOTE
+    // ------------------------------------------
 
     if (controlaVencimiento) {
       const lote = await cliente.query(
@@ -116,7 +122,7 @@ const crearPrestamo = async (
         INNER JOIN detalle_proveedor dp
           ON l.id_detalle_proveedor = dp.id_detalle_proveedor
         WHERE l.id_lote = $1
-        FOR UPDATE OF l
+        FOR UPDATE OF l, dp
         `,
         [id_lote]
       );
@@ -129,7 +135,6 @@ const crearPrestamo = async (
 
       const loteSeleccionado = lote.rows[0];
 
-      // Comprobar que el lote pertenezca al material solicitado.
       if (
         Number(loteSeleccionado.id_material) !== Number(id_material)
       ) {
@@ -140,7 +145,6 @@ const crearPrestamo = async (
         throw error;
       }
 
-      // Comprobar disponibilidad.
       if (
         Number(loteSeleccionado.cantidad_disponible) <
         Number(cantidad)
@@ -160,13 +164,14 @@ const crearPrestamo = async (
         throw error;
       }
 
-      // La validación de vencimiento y bloqueo por revisión
-      // también se realiza en el trigger de movimientos.
+      // El proveedor se obtiene directamente del lote.
+      idDetalleProveedor =
+        loteSeleccionado.id_detalle_proveedor;
     }
 
-    // ==========================================
-    // VALIDAR NÚMERO DE SERIE
-    // ==========================================
+    // ------------------------------------------
+    // 3.2 MATERIAL CONTROLADO POR SERIE
+    // ------------------------------------------
 
     if (controlaSerie) {
       const serie = await cliente.query(
@@ -195,7 +200,6 @@ const crearPrestamo = async (
 
       const serieSeleccionada = serie.rows[0];
 
-      // Comprobar que la serie pertenezca al material solicitado.
       if (
         Number(serieSeleccionada.id_material) !== Number(id_material)
       ) {
@@ -206,7 +210,6 @@ const crearPrestamo = async (
         throw error;
       }
 
-      // Comprobar disponibilidad de la serie.
       if (serieSeleccionada.estado !== "disponible") {
         const error = new Error(
           "El número de serie seleccionado no está disponible para préstamo"
@@ -214,10 +217,63 @@ const crearPrestamo = async (
         error.status = 400;
         throw error;
       }
+
+      // El proveedor se obtiene directamente de la serie.
+      idDetalleProveedor =
+        serieSeleccionada.id_detalle_proveedor;
+    }
+
+    // ------------------------------------------
+    // 3.3 MATERIAL NORMAL
+    // ------------------------------------------
+
+    if (!controlaVencimiento && !controlaSerie) {
+      if (!id_detalle_proveedor) {
+        const error = new Error(
+          "Debes seleccionar el proveedor del material"
+        );
+        error.status = 400;
+        throw error;
+      }
+
+      const proveedor = await cliente.query(
+        `
+        SELECT
+          id_detalle_proveedor,
+          id_material,
+          cantidad
+        FROM detalle_proveedor
+        WHERE id_detalle_proveedor = $1
+          AND id_material = $2
+        FOR UPDATE
+        `,
+        [id_detalle_proveedor, id_material]
+      );
+
+      if (proveedor.rows.length === 0) {
+        const error = new Error(
+          "El proveedor seleccionado no está asociado al material"
+        );
+        error.status = 400;
+        throw error;
+      }
+
+      if (
+        Number(proveedor.rows[0].cantidad) < Number(cantidad)
+      ) {
+        const error = new Error(
+          "El proveedor seleccionado no tiene suficientes existencias"
+        );
+        error.status = 400;
+        throw error;
+      }
+
+      idDetalleProveedor =
+        proveedor.rows[0].id_detalle_proveedor;
     }
 
     // ==========================================
-    // 3. CREAR PRÉSTAMO
+    // 4. CREAR PRÉSTAMO
     // ==========================================
 
     const prestamo = await cliente.query(
@@ -236,7 +292,7 @@ const crearPrestamo = async (
     const idPrestamo = prestamo.rows[0].id_prestamo;
 
     // ==========================================
-    // 4. REGISTRAR DETALLE DEL PRÉSTAMO
+    // 5. REGISTRAR DETALLE DEL PRÉSTAMO
     // ==========================================
 
     await cliente.query(
@@ -246,9 +302,10 @@ const crearPrestamo = async (
         id_material,
         cantidad,
         id_lote,
-        id_serie
+        id_serie,
+        id_detalle_proveedor
       )
-      VALUES ($1, $2, $3, $4, $5)
+      VALUES ($1, $2, $3, $4, $5, $6)
       `,
       [
         idPrestamo,
@@ -256,18 +313,13 @@ const crearPrestamo = async (
         cantidad,
         id_lote || null,
         id_serie || null,
+        idDetalleProveedor,
       ]
     );
 
     // ==========================================
-    // 5. REGISTRAR SALIDA DE INVENTARIO
+    // 6. REGISTRAR SALIDA DE INVENTARIO
     // ==========================================
-
-    // El trigger actualiza:
-    // - El inventario general del proveedor.
-    // - La cantidad disponible del lote, cuando corresponde.
-    // - El estado de la serie, cuando corresponde.
-    // - Las validaciones de vencimiento, lote y disponibilidad.
 
     await cliente.query(
       `
@@ -279,9 +331,10 @@ const crearPrestamo = async (
         id_usuario,
         id_tipo_movimiento,
         id_lote,
-        id_serie
+        id_serie,
+        id_detalle_proveedor
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       `,
       [
         idPrestamo,
@@ -292,6 +345,7 @@ const crearPrestamo = async (
         2,
         id_lote || null,
         id_serie || null,
+        idDetalleProveedor,
       ]
     );
 
@@ -324,6 +378,8 @@ const obtenerPrestamos = async (id_usuario, rol) => {
       dp.id_material,
       m.nombre_material,
       dp.cantidad,
+      dp.id_detalle_proveedor,
+      prv.nombre_proveedor,
       dp.id_lote,
       l.codigo_producto,
       l.fecha_vencimiento,
@@ -339,6 +395,10 @@ const obtenerPrestamos = async (id_usuario, rol) => {
       ON p.id_prestamo = dp.id_prestamo
     INNER JOIN material m
       ON dp.id_material = m.id_material
+    LEFT JOIN detalle_proveedor dpr
+      ON dp.id_detalle_proveedor = dpr.id_detalle_proveedor
+    LEFT JOIN proveedor prv
+      ON dpr.id_proveedor = prv.id_proveedor
     LEFT JOIN lote_material l
       ON dp.id_lote = l.id_lote
     LEFT JOIN serie_material s
@@ -422,7 +482,7 @@ const devolverPrestamo = async (id, id_usuario) => {
     }
 
     // ==========================================
-    // 4. OBTENER DETALLE Y LOTE O SERIE ORIGINAL
+    // 4. OBTENER DETALLE ORIGINAL
     // ==========================================
 
     const detalle = await cliente.query(
@@ -431,7 +491,8 @@ const devolverPrestamo = async (id, id_usuario) => {
         id_material,
         cantidad,
         id_lote,
-        id_serie
+        id_serie,
+        id_detalle_proveedor
       FROM detalle_prestamo
       WHERE id_prestamo = $1
       `,
@@ -450,10 +511,6 @@ const devolverPrestamo = async (id, id_usuario) => {
     // 5. REGISTRAR ENTRADA POR DEVOLUCIÓN
     // ==========================================
 
-    // Se devuelve cada material al mismo lote o número de serie
-    // del que salió. El trigger restituye el inventario y actualiza
-    // el estado de la serie cuando corresponde.
-
     for (const item of detalle.rows) {
       await cliente.query(
         `
@@ -465,9 +522,10 @@ const devolverPrestamo = async (id, id_usuario) => {
           id_usuario,
           id_tipo_movimiento,
           id_lote,
-          id_serie
+          id_serie,
+          id_detalle_proveedor
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         `,
         [
           id,
@@ -478,6 +536,7 @@ const devolverPrestamo = async (id, id_usuario) => {
           1,
           item.id_lote || null,
           item.id_serie || null,
+          item.id_detalle_proveedor || null,
         ]
       );
     }
@@ -523,6 +582,8 @@ const obtenerHistorialPorUsuario = async (id_usuario) => {
       dp.id_material,
       m.nombre_material,
       dp.cantidad,
+      dp.id_detalle_proveedor,
+      prv.nombre_proveedor,
       dp.id_lote,
       l.codigo_producto,
       l.fecha_vencimiento,
@@ -536,6 +597,10 @@ const obtenerHistorialPorUsuario = async (id_usuario) => {
       ON p.id_prestamo = dp.id_prestamo
     INNER JOIN material m
       ON dp.id_material = m.id_material
+    LEFT JOIN detalle_proveedor dpr
+      ON dp.id_detalle_proveedor = dpr.id_detalle_proveedor
+    LEFT JOIN proveedor prv
+      ON dpr.id_proveedor = prv.id_proveedor
     LEFT JOIN lote_material l
       ON dp.id_lote = l.id_lote
     LEFT JOIN serie_material s

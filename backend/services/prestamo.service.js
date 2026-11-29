@@ -1,3 +1,4 @@
+
 const prestamoModel = require("../models/prestamo.model");
 
 // ==========================================
@@ -9,14 +10,16 @@ const crearPrestamo = (
   id_material,
   cantidad,
   id_lote = null,
-  id_serie = null
+  id_serie = null,
+  id_detalle_proveedor = null
 ) => {
   return prestamoModel.crearPrestamo(
     id_usuario,
     id_material,
     cantidad,
     id_lote,
-    id_serie
+    id_serie,
+    id_detalle_proveedor
   );
 };
 
@@ -24,10 +27,7 @@ const crearPrestamo = (
 // CONSULTAR PRÉSTAMOS
 // ==========================================
 
-const obtenerPrestamos = (
-  id_usuario,
-  rol
-) => {
+const obtenerPrestamos = (id_usuario, rol) => {
   return prestamoModel.obtenerPrestamos(
     id_usuario,
     rol
