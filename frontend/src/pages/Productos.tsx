@@ -69,7 +69,6 @@ interface Serie {
   tipo_codigo: string;
   estado: "disponible" | "prestado" | "mantenimiento" | "baja" | string;
   observaciones: string | null;
-  es_temporal: boolean;
   fecha_registro: string;
 }
 
@@ -148,11 +147,16 @@ function Productos() {
   const [buscandoLote, setBuscandoLote] = useState(false);
   const [tipoCodigoSolicitud, setTipoCodigoSolicitud] = useState("QR");
   const [mostrarCamaraCodigo, setMostrarCamaraCodigo] = useState(false);
-  const [contextoCamara, setContextoCamara] = useState<"registro" | "solicitud" | "serie" | null>(null);
+  const [contextoCamara, setContextoCamara] = useState<"registro" | "solicitud" | "serie" | "nuevaSerie" | null>(null);
   const videoCodigoRef = useRef<HTMLVideoElement>(null);
   const streamCodigoRef = useRef<MediaStream | null>(null);
   const frameCodigoRef = useRef<number | null>(null);
   const escaneandoCodigoRef = useRef(false);
+
+  // Series disponibles para solicitar herramientas
+  const [seriesDisponiblesSolicitud, setSeriesDisponiblesSolicitud] = useState<Serie[]>([]);
+  const [seriesSeleccionadas, setSeriesSeleccionadas] = useState<Serie[]>([]);
+  const [cargandoSeriesSolicitud, setCargandoSeriesSolicitud] = useState(false);
 
   // Administración de lotes (Coordinador)
   const [materialLotesSeleccionado, setMaterialLotesSeleccionado] =
@@ -183,6 +187,17 @@ function Productos() {
   const [seriesMaterial, setSeriesMaterial] = useState<Serie[]>([]);
   const [cargandoSeries, setCargandoSeries] = useState(false);
   const [guardandoSerieId, setGuardandoSerieId] = useState<number | null>(null);
+  const [proveedoresSeries, setProveedoresSeries] = useState<ProveedorMaterial[]>([]);
+  const [cargandoProveedoresSeries, setCargandoProveedoresSeries] = useState(false);
+  const [mostrarFormularioNuevaSerie, setMostrarFormularioNuevaSerie] = useState(false);
+  const [guardandoNuevaSerie, setGuardandoNuevaSerie] = useState(false);
+  const [nuevaSerie, setNuevaSerie] = useState({
+    id_detalle_proveedor: "",
+    numero_serie: "",
+    codigo_producto: "",
+    tipo_codigo: "QR",
+    observaciones: "",
+  });
 
   // Categorías y proveedores
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -286,6 +301,61 @@ function Productos() {
   }, []);
 
   // ==========================================
+  // CONSULTAR SERIES DISPONIBLES PARA PRÉSTAMO
+  // ==========================================
+
+  useEffect(() => {
+    const obtenerSeriesDisponibles = async () => {
+      if (!materialSeleccionado?.controla_serie) {
+        setSeriesDisponiblesSolicitud([]);
+        setSeriesSeleccionadas([]);
+        setCargandoSeriesSolicitud(false);
+        return;
+      }
+
+      try {
+        setCargandoSeriesSolicitud(true);
+        setSeriesDisponiblesSolicitud([]);
+        setSeriesSeleccionadas([]);
+
+        const token = localStorage.getItem("token");
+        const respuesta = await fetch(
+          `${API_URL}/api/series/material/${materialSeleccionado.id_material}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        const datos = await respuesta.json();
+        if (!respuesta.ok) {
+          throw new Error(datos.mensaje || "No se pudieron consultar las series");
+        }
+
+        const series: Serie[] = Array.isArray(datos.series) ? datos.series : [];
+        setSeriesDisponiblesSolicitud(
+          series.filter(
+            (serie) => String(serie.estado).trim().toLowerCase() === "disponible"
+          )
+        );
+      } catch (error) {
+        console.error("Error al consultar series disponibles:", error);
+        setMensaje(
+          error instanceof Error
+            ? error.message
+            : "No se pudieron consultar las series disponibles"
+        );
+        setTipoMensaje("error");
+      } finally {
+        setCargandoSeriesSolicitud(false);
+      }
+    };
+
+    void obtenerSeriesDisponibles();
+  }, [materialSeleccionado?.id_material, materialSeleccionado?.controla_serie]);
+
+  // ==========================================
   // 4. SOLICITAR MATERIAL
   // ==========================================
 
@@ -359,6 +429,18 @@ function Productos() {
       return;
     }
 
+    if (materialSeleccionado.controla_serie && seriesSeleccionadas.length === 0) {
+      setMensaje("Debes seleccionar al menos una herramienta");
+      setTipoMensaje("error");
+      return;
+    }
+
+    if (materialSeleccionado.controla_serie && cantidad !== seriesSeleccionadas.length) {
+      setMensaje("La cantidad debe coincidir con las herramientas seleccionadas");
+      setTipoMensaje("error");
+      return;
+    }
+
     if (
       loteSeleccionado &&
       cantidad > Number(loteSeleccionado.cantidad_disponible)
@@ -393,6 +475,7 @@ function Productos() {
             id_material: materialSeleccionado.id_material,
             cantidad: cantidad,
             ...(loteSeleccionado ? { id_lote: loteSeleccionado.id_lote } : {}),
+            ...(seriesSeleccionadas.length > 0 ? { ids_series: seriesSeleccionadas.map((serie) => serie.id_serie) } : {}),
           }),
         }
       );
@@ -407,6 +490,8 @@ function Productos() {
 
       setMensaje("Préstamo registrado correctamente");
       setTipoMensaje("exito");
+      setSeriesSeleccionadas([]);
+      setCantidad(1);
 
       // Actualizar materiales
       const respuestaMateriales = await fetch(
@@ -621,6 +706,61 @@ function Productos() {
     void cargarSeries();
   }, [materialEditando?.id_material, materialEditando?.controla_serie]);
 
+  // ==========================================
+  // CONSULTAR PROVEEDORES DEL MATERIAL PARA SERIES
+  // ==========================================
+
+  useEffect(() => {
+    const cargarProveedoresSeries = async () => {
+      if (!materialEditando?.controla_serie) {
+        setProveedoresSeries([]);
+        return;
+      }
+
+      try {
+        setCargandoProveedoresSeries(true);
+        const token = localStorage.getItem("token");
+        const respuesta = await fetch(
+          `${API_URL}/api/materiales/${materialEditando.id_material}/proveedores`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+          throw new Error(
+            datos.mensaje || "No se pudieron consultar los proveedores del material"
+          );
+        }
+
+        const proveedoresRecibidos = Array.isArray(datos)
+          ? datos
+          : Array.isArray(datos.proveedores)
+            ? datos.proveedores
+            : [];
+
+        setProveedoresSeries(proveedoresRecibidos);
+      } catch (error) {
+        console.error("Error al consultar proveedores para series:", error);
+        setProveedoresSeries([]);
+        setMensaje(
+          error instanceof Error
+            ? error.message
+            : "No se pudieron consultar los proveedores del material"
+        );
+        setTipoMensaje("error");
+      } finally {
+        setCargandoProveedoresSeries(false);
+      }
+    };
+
+    void cargarProveedoresSeries();
+  }, [materialEditando?.id_material, materialEditando?.controla_serie]);
+
   const cambiarDatoSerie = (
     id_serie: number,
     campo: "numero_serie" | "codigo_producto" | "tipo_codigo",
@@ -688,6 +828,93 @@ function Productos() {
       setTipoMensaje("error");
     } finally {
       setGuardandoSerieId(null);
+    }
+  };
+
+  // ==========================================
+  // REGISTRAR NUEVA HERRAMIENTA POR SERIE
+  // ==========================================
+
+  const registrarSerie = async () => {
+    if (!materialEditando?.controla_serie) return;
+
+    if (!nuevaSerie.id_detalle_proveedor) {
+      setMensaje("Debes seleccionar el proveedor de la herramienta");
+      setTipoMensaje("error");
+      return;
+    }
+
+    if (!nuevaSerie.numero_serie.trim()) {
+      setMensaje("El número de serie es obligatorio");
+      setTipoMensaje("error");
+      return;
+    }
+
+    if (!nuevaSerie.codigo_producto.trim()) {
+      setMensaje("El código del producto es obligatorio");
+      setTipoMensaje("error");
+      return;
+    }
+
+    try {
+      setGuardandoNuevaSerie(true);
+      const token = localStorage.getItem("token");
+
+      const respuesta = await fetch(`${API_URL}/api/series`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          id_material: materialEditando.id_material,
+          id_detalle_proveedor: Number(nuevaSerie.id_detalle_proveedor),
+          numero_serie: nuevaSerie.numero_serie.trim(),
+          codigo_producto: nuevaSerie.codigo_producto.trim(),
+          tipo_codigo: nuevaSerie.tipo_codigo,
+          observaciones: nuevaSerie.observaciones.trim() || null,
+        }),
+      });
+
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        throw new Error(datos.mensaje || "No se pudo registrar la herramienta");
+      }
+
+      const proveedorSeleccionado = proveedoresSeries.find(
+        (proveedor) =>
+          proveedor.id_detalle_proveedor === Number(nuevaSerie.id_detalle_proveedor)
+      );
+
+      const serieRegistrada: Serie = {
+        ...datos.serie,
+        nombre_material: materialEditando.nombre_material,
+        nombre_proveedor: proveedorSeleccionado?.nombre_proveedor || "",
+        tipo_codigo: normalizarTipoCodigo(datos.serie.tipo_codigo),
+      };
+
+      setSeriesMaterial((actuales) => [...actuales, serieRegistrada]);
+      setNuevaSerie({
+        id_detalle_proveedor: "",
+        numero_serie: "",
+        codigo_producto: "",
+        tipo_codigo: "QR",
+        observaciones: "",
+      });
+      setMostrarFormularioNuevaSerie(false);
+      setMensaje("Herramienta registrada correctamente");
+      setTipoMensaje("exito");
+    } catch (error) {
+      console.error("Error al registrar herramienta:", error);
+      setMensaje(
+        error instanceof Error
+          ? error.message
+          : "No se pudo registrar la herramienta"
+      );
+      setTipoMensaje("error");
+    } finally {
+      setGuardandoNuevaSerie(false);
     }
   };
 
@@ -792,7 +1019,7 @@ function Productos() {
   };
 
   const iniciarCamaraCodigo = async (
-    contexto: "registro" | "solicitud" | "serie",
+    contexto: "registro" | "solicitud" | "serie" | "nuevaSerie",
     tipoCodigoSerie?: string,
     idSerie?: number
   ) => {
@@ -835,7 +1062,9 @@ function Productos() {
         ? nuevoLote.tipo_codigo
         : contexto === "solicitud"
           ? tipoCodigoSolicitud
-          : (tipoCodigoSerie || "QR");
+          : contexto === "nuevaSerie"
+            ? nuevaSerie.tipo_codigo
+            : (tipoCodigoSerie || "QR");
       const formatos = tipoElegido === "QR"
         ? ["qr_code"]
         : ["code_128", "code_39", "ean_13", "ean_8", "upc_a", "upc_e", "itf"];
@@ -855,6 +1084,12 @@ function Productos() {
               setCodigoEscaneado(valor);
               setLotesEncontrados([]);
               setLoteSeleccionado(null);
+            } else if (contexto === "nuevaSerie") {
+              setNuevaSerie((actual) => ({
+                ...actual,
+                codigo_producto: valor,
+                tipo_codigo: tipoElegido,
+              }));
             } else if (idSerie !== undefined) {
               cambiarDatoSerie(idSerie, "codigo_producto", valor);
               cambiarDatoSerie(idSerie, "tipo_codigo", tipoElegido);
@@ -1192,6 +1427,8 @@ function Productos() {
                   setCodigoEscaneado("");
                   setLotesEncontrados([]);
                   setLoteSeleccionado(null);
+                  setSeriesDisponiblesSolicitud([]);
+                  setSeriesSeleccionadas([]);
                 }}
                 className="btn-mensaje"
               >
@@ -1589,7 +1826,159 @@ function Productos() {
                       <span>{seriesMaterial.length}</span>
                     </div>
                     <p>Administra los datos de identificación de cada herramienta. Los cambios no modifican el inventario.</p>
+                    <button
+                      type="button"
+                      className="gestion-series-btn-guardar"
+                      onClick={() => {
+                        setNuevaSerie({
+                          id_detalle_proveedor: "",
+                          numero_serie: "",
+                          codigo_producto: "",
+                          tipo_codigo: "QR",
+                          observaciones: "",
+                        });
+                        setMostrarFormularioNuevaSerie((actual) => !actual);
+                      }}
+                    >
+                      {mostrarFormularioNuevaSerie ? "Cancelar registro" : "+ Registrar herramienta"}
+                    </button>
                   </div>
+
+                  {mostrarFormularioNuevaSerie && (
+                    <div className="gestion-series-item gestion-series-formulario-nuevo">
+                      <h4>Registrar herramienta</h4>
+
+                      <div className="gestion-series-campos">
+                        <div className="gestion-series-campo">
+                          <label htmlFor="nueva-serie-proveedor">Proveedor</label>
+                          <select
+                            id="nueva-serie-proveedor"
+                            value={nuevaSerie.id_detalle_proveedor}
+                            disabled={cargandoProveedoresSeries || guardandoNuevaSerie}
+                            onChange={(event) =>
+                              setNuevaSerie((actual) => ({
+                                ...actual,
+                                id_detalle_proveedor: event.target.value,
+                              }))
+                            }
+                          >
+                            <option value="">
+                              {cargandoProveedoresSeries ? "Cargando proveedores..." : "Seleccionar proveedor"}
+                            </option>
+                            {proveedoresSeries.map((proveedor) => (
+                              <option
+                                key={proveedor.id_detalle_proveedor}
+                                value={proveedor.id_detalle_proveedor}
+                              >
+                                {proveedor.nombre_proveedor} · Stock general: {proveedor.stock_general}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="gestion-series-campo">
+                          <label htmlFor="nueva-serie-numero">Número de serie</label>
+                          <input
+                            id="nueva-serie-numero"
+                            type="text"
+                            maxLength={150}
+                            value={nuevaSerie.numero_serie}
+                            disabled={guardandoNuevaSerie}
+                            onChange={(event) =>
+                              setNuevaSerie((actual) => ({
+                                ...actual,
+                                numero_serie: event.target.value,
+                              }))
+                            }
+                            placeholder="Ingresa el número de serie"
+                          />
+                        </div>
+
+                        <div className="gestion-series-campo">
+                          <label htmlFor="nueva-serie-tipo">Tipo de código</label>
+                          <select
+                            id="nueva-serie-tipo"
+                            value={nuevaSerie.tipo_codigo}
+                            disabled={guardandoNuevaSerie}
+                            onChange={(event) =>
+                              setNuevaSerie((actual) => ({
+                                ...actual,
+                                tipo_codigo: event.target.value,
+                                codigo_producto: "",
+                              }))
+                            }
+                          >
+                            <option value="QR">Código QR</option>
+                            <option value="barras">Código de barras</option>
+                          </select>
+                        </div>
+
+                        <div className="gestion-series-campo">
+                          <label htmlFor="nueva-serie-codigo">Código del producto</label>
+                          <div className="gestion-series-codigo-fila">
+                            <input
+                              id="nueva-serie-codigo"
+                              type="text"
+                              maxLength={150}
+                              value={nuevaSerie.codigo_producto}
+                              disabled={guardandoNuevaSerie}
+                              onChange={(event) =>
+                                setNuevaSerie((actual) => ({
+                                  ...actual,
+                                  codigo_producto: event.target.value,
+                                }))
+                              }
+                              placeholder="Escanea o escribe el código"
+                            />
+                            <button
+                              type="button"
+                              className="gestion-series-btn-escanear"
+                              disabled={guardandoNuevaSerie}
+                              onClick={() => void iniciarCamaraCodigo("nuevaSerie")}
+                            >
+                              Escanear {nuevaSerie.tipo_codigo === "QR" ? "QR" : "barras"}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="gestion-series-campo">
+                          <label htmlFor="nueva-serie-observaciones">Observaciones</label>
+                          <textarea
+                            id="nueva-serie-observaciones"
+                            maxLength={1000}
+                            rows={2}
+                            value={nuevaSerie.observaciones}
+                            disabled={guardandoNuevaSerie}
+                            onChange={(event) =>
+                              setNuevaSerie((actual) => ({
+                                ...actual,
+                                observaciones: event.target.value,
+                              }))
+                            }
+                            placeholder="Opcional"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="gestion-series-item-pie">
+                        <small>La herramienta se registrará como disponible. El stock general no se modificará.</small>
+                        <button
+                          type="button"
+                          className="gestion-series-btn-guardar"
+                          disabled={
+                            guardandoNuevaSerie ||
+                            cargandoProveedoresSeries ||
+                            !nuevaSerie.id_detalle_proveedor ||
+                            !nuevaSerie.numero_serie.trim() ||
+                            !nuevaSerie.codigo_producto.trim()
+                          }
+                          onClick={() => void registrarSerie()}
+                        >
+                          {guardandoNuevaSerie ? "Registrando..." : "Guardar herramienta"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {cargandoSeries ? (
                     <p className="gestion-series-mensaje">Cargando herramientas...</p>
@@ -1607,7 +1996,6 @@ function Productos() {
                             <div className="gestion-series-item-encabezado">
                               <div className="gestion-series-item-titulo">
                                 <strong>Herramienta #{indice + 1}</strong>
-                                {serie.es_temporal && <span className="gestion-series-temporal">Identificador temporal · pendiente</span>}
                               </div>
                               <span className={`gestion-series-estado ${estadoClase}`}>
                                 {etiquetaEstadoSerie(serie.estado)}
@@ -2042,6 +2430,8 @@ function Productos() {
                   setCodigoEscaneado("");
                   setLotesEncontrados([]);
                   setLoteSeleccionado(null);
+                  setSeriesSeleccionadas([]);
+                  setSeriesDisponiblesSolicitud([]);
                 }}
                 aria-label="Cerrar ventana"
               >
@@ -2157,20 +2547,108 @@ function Productos() {
                 </div>
               )}
 
-              {(!materialSeleccionado.controla_vencimiento || loteSeleccionado) && (
+              {materialSeleccionado.controla_serie && (
+                <div className="solicitud-cantidad">
+                  <label>Selecciona las herramientas que necesitas</label>
+                  {cargandoSeriesSolicitud ? (
+                    <p>Consultando herramientas disponibles...</p>
+                  ) : seriesDisponiblesSolicitud.length === 0 ? (
+                    <p className="solicitud-series-sin-disponibles">
+                      No hay herramientas disponibles para préstamo en este momento.
+                      Comunícate con el Coordinador si necesitas solicitar una.
+                    </p>
+                  ) : (
+                    <div
+                      className="solicitud-series-lista"
+                      style={{ display: "grid", gridTemplateColumns: "1fr", gap: "10px", width: "100%" }}
+                    >
+                      {seriesDisponiblesSolicitud.map((serie) => {
+                        const seleccionada = seriesSeleccionadas.some(
+                          (item) => item.id_serie === serie.id_serie
+                        );
+                        return (
+                          <label
+                            key={serie.id_serie}
+                            className="solicitud-serie-item"
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "12px",
+                              width: "100%",
+                              boxSizing: "border-box",
+                              padding: "11px 13px",
+                              border: seleccionada ? "1px solid #00634a" : "1px solid #d9e3dd",
+                              borderRadius: "9px",
+                              background: seleccionada ? "#edf7f1" : "#ffffff",
+                              cursor: "pointer",
+                              margin: 0,
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              style={{
+                                appearance: "none",
+                                WebkitAppearance: "none",
+                                width: "18px",
+                                height: "18px",
+                                minWidth: "18px",
+                                margin: 0,
+                                border: seleccionada ? "1.5px solid #00634a" : "1.5px solid #9aa9a0",
+                                borderRadius: "5px",
+                                backgroundColor: seleccionada ? "#00634a" : "#ffffff",
+                                backgroundImage: seleccionada
+                                  ? 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M3 8.2 6.4 11.5 13 4.8%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E")'
+                                  : "none",
+                                backgroundPosition: "center",
+                                backgroundRepeat: "no-repeat",
+                                backgroundSize: "13px 13px",
+                                boxShadow: "none",
+                                outline: "none",
+                                cursor: "pointer",
+                                flexShrink: 0,
+                              }}
+                              checked={seleccionada}
+                              onChange={(event) => {
+                                const nuevas = event.target.checked
+                                  ? [...seriesSeleccionadas, serie]
+                                  : seriesSeleccionadas.filter(
+                                      (item) => item.id_serie !== serie.id_serie
+                                    );
+                                setSeriesSeleccionadas(nuevas);
+                                setCantidad(nuevas.length);
+                              }}
+                            />
+                            <span style={{ display: "flex", alignItems: "center", gap: "9px", flexWrap: "wrap" }}>
+                              <strong style={{ color: "#24352b", fontSize: "14px" }}>{serie.numero_serie}</strong>
+                              <small style={{ color: "#247443", background: "#e8f5ec", padding: "3px 8px", borderRadius: "20px", fontSize: "11px" }}>Disponible</small>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <small>
+                    {seriesDisponiblesSolicitud.length} herramientas disponibles · {seriesSeleccionadas.length} seleccionadas
+                  </small>
+                </div>
+              )}
+
+              {(!materialSeleccionado.controla_vencimiento || loteSeleccionado) &&
+                (!materialSeleccionado.controla_serie || seriesSeleccionadas.length > 0) && (
                 <div className="solicitud-cantidad">
                   <label htmlFor="cantidad-solicitada">Cantidad</label>
                   <input
                     id="cantidad-solicitada"
                     type="number"
                     min="1"
-                    max={loteSeleccionado ? loteSeleccionado.cantidad_disponible : materialSeleccionado.stock_actual}
+                    max={materialSeleccionado.controla_serie ? seriesDisponiblesSolicitud.length : loteSeleccionado ? loteSeleccionado.cantidad_disponible : materialSeleccionado.stock_actual}
                     value={cantidad}
+                    readOnly={materialSeleccionado.controla_serie}
                     onChange={(event) =>
                       setCantidad(event.target.value === "" ? 0 : Number(event.target.value))
                     }
                   />
-                  <small>Ingresa la cantidad de unidades a retirar</small>
+                  <small>{materialSeleccionado.controla_serie ? "Se calcula según las herramientas seleccionadas" : "Ingresa la cantidad de unidades a retirar"}</small>
                 </div>
               )}
 
@@ -2178,19 +2656,37 @@ function Productos() {
                 <button
                   type="button"
                   className="solicitud-btn-confirmar"
+                  disabled={
+                    cargandoSeriesSolicitud ||
+                    (materialSeleccionado.controla_serie &&
+                      (seriesDisponiblesSolicitud.length === 0 || seriesSeleccionadas.length === 0 || cantidad !== seriesSeleccionadas.length)) ||
+                    (materialSeleccionado.controla_vencimiento && !loteSeleccionado) ||
+                    !Number.isInteger(cantidad) ||
+                    cantidad < 1 ||
+                    (materialSeleccionado.controla_serie && cantidad !== seriesSeleccionadas.length) ||
+                    (!materialSeleccionado.controla_serie && cantidad > (loteSeleccionado
+                      ? loteSeleccionado.cantidad_disponible
+                      : materialSeleccionado.stock_actual))
+                  }
                   onClick={() => {
                     if (
                       !Number.isInteger(cantidad) ||
                       cantidad < 1 ||
-                      cantidad > (loteSeleccionado
+                      (!materialSeleccionado.controla_serie && cantidad > (loteSeleccionado
                         ? loteSeleccionado.cantidad_disponible
-                        : materialSeleccionado.stock_actual) ||
-                      (materialSeleccionado.controla_vencimiento && !loteSeleccionado)
+                        : materialSeleccionado.stock_actual)) ||
+                      (materialSeleccionado.controla_vencimiento && !loteSeleccionado) ||
+                      (materialSeleccionado.controla_serie && seriesSeleccionadas.length === 0) ||
+                      (materialSeleccionado.controla_serie && cantidad !== seriesSeleccionadas.length)
                     ) {
                       setMensaje(
                         materialSeleccionado.controla_vencimiento && !loteSeleccionado
                           ? "Debes buscar y seleccionar un lote disponible"
-                          : "La cantidad solicitada no es válida"
+                          : materialSeleccionado.controla_serie && seriesSeleccionadas.length === 0
+                            ? "Debes seleccionar al menos una herramienta disponible"
+                            : materialSeleccionado.controla_serie && cantidad !== seriesSeleccionadas.length
+                              ? "La cantidad debe coincidir con las herramientas seleccionadas"
+                              : "La cantidad solicitada no es válida"
                       );
                       setTipoMensaje("error");
                       return;
@@ -2211,6 +2707,8 @@ function Productos() {
                     setCodigoEscaneado("");
                     setLotesEncontrados([]);
                     setLoteSeleccionado(null);
+                    setSeriesSeleccionadas([]);
+                    setSeriesDisponiblesSolicitud([]);
                   }}
                 >
                   Cancelar
@@ -2225,7 +2723,7 @@ function Productos() {
             <div className="solicitud-modal" role="dialog" aria-modal="true" aria-label="Escanear código">
               <div className="solicitud-encabezado">
                 <span>Escáner de códigos</span>
-                <h2>{contextoCamara === "registro" ? "Registrar lote" : contextoCamara === "solicitud" ? "Buscar lote" : "Identificar herramienta"}</h2>
+                <h2>{contextoCamara === "registro" ? "Registrar lote" : contextoCamara === "solicitud" ? "Buscar lote" : contextoCamara === "nuevaSerie" ? "Registrar herramienta" : "Identificar herramienta"}</h2>
               </div>
               <video
                 ref={videoCodigoRef}
@@ -2367,6 +2865,8 @@ function Productos() {
                                 setTipoCodigoSolicitud("QR");
                                 setLotesEncontrados([]);
                                 setLoteSeleccionado(null);
+                                setSeriesSeleccionadas([]);
+                                setSeriesDisponiblesSolicitud([]);
                               }}
                             >
                               Solicitar
