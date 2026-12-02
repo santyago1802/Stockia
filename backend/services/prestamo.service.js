@@ -1,4 +1,3 @@
-
 const prestamoModel = require("../models/prestamo.model");
 
 // ==========================================
@@ -10,7 +9,7 @@ const crearPrestamo = async (
   id_material,
   cantidad,
   id_lote = null,
-  id_serie = null,
+  ids_series = [],
   id_detalle_proveedor = null
 ) => {
   return await prestamoModel.crearPrestamo(
@@ -18,7 +17,7 @@ const crearPrestamo = async (
     id_material,
     cantidad,
     id_lote,
-    id_serie,
+    ids_series,
     id_detalle_proveedor
   );
 };
@@ -28,10 +27,7 @@ const crearPrestamo = async (
 // ==========================================
 
 const obtenerPrestamos = async (id_usuario, rol) => {
-  return await prestamoModel.obtenerPrestamos(
-    id_usuario,
-    rol
-  );
+  return await prestamoModel.obtenerPrestamos(id_usuario, rol);
 };
 
 // ==========================================
@@ -57,9 +53,7 @@ const devolverPrestamo = async (
 // ==========================================
 
 const obtenerHistorialPorUsuario = async (id_usuario) => {
-  return await prestamoModel.obtenerHistorialPorUsuario(
-    id_usuario
-  );
+  return await prestamoModel.obtenerHistorialPorUsuario(id_usuario);
 };
 
 // ==========================================

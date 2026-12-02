@@ -70,6 +70,7 @@ const crearPrestamo = async (req, res) => {
       cantidad,
       id_lote,
       id_serie,
+      ids_series,
       id_detalle_proveedor,
     } = req.body || {};
 
@@ -89,31 +90,43 @@ const crearPrestamo = async (req, res) => {
     }
 
     let idLoteValidado = null;
-
     if (id_lote !== undefined && id_lote !== null) {
       if (!validarId(id_lote)) {
         return res.status(400).json({
           mensaje: "El lote seleccionado no es válido",
         });
       }
-
       idLoteValidado = Number(id_lote);
     }
 
-    let idSerieValidado = null;
-
-    if (id_serie !== undefined && id_serie !== null) {
+    let idsSeriesValidados = [];
+    if (Array.isArray(ids_series)) {
+      if (
+        ids_series.length === 0 ||
+        !ids_series.every(validarId)
+      ) {
+        return res.status(400).json({
+          mensaje: "Debes seleccionar series válidas",
+        });
+      }
+      idsSeriesValidados = ids_series.map(Number);
+    } else if (id_serie !== undefined && id_serie !== null) {
+      // Compatibilidad con llamadas antiguas de una sola serie.
       if (!validarId(id_serie)) {
         return res.status(400).json({
           mensaje: "El número de serie seleccionado no es válido",
         });
       }
+      idsSeriesValidados = [Number(id_serie)];
+    }
 
-      idSerieValidado = Number(id_serie);
+    if (new Set(idsSeriesValidados).size !== idsSeriesValidados.length) {
+      return res.status(400).json({
+        mensaje: "No puedes seleccionar una serie más de una vez",
+      });
     }
 
     let idDetalleProveedorValidado = null;
-
     if (
       id_detalle_proveedor !== undefined &&
       id_detalle_proveedor !== null
@@ -123,35 +136,52 @@ const crearPrestamo = async (req, res) => {
           mensaje: "El proveedor seleccionado no es válido",
         });
       }
-
-      idDetalleProveedorValidado =
-        Number(id_detalle_proveedor);
+      idDetalleProveedorValidado = Number(id_detalle_proveedor);
     }
 
-    if (idLoteValidado !== null && idSerieValidado !== null) {
+    if (idLoteValidado !== null && idsSeriesValidados.length > 0) {
       return res.status(400).json({
         mensaje:
-          "No puedes seleccionar un lote y un número de serie al mismo tiempo",
+          "No puedes seleccionar un lote y herramientas serializadas al mismo tiempo",
       });
     }
 
-    const id_prestamo = await prestamoService.crearPrestamo(
+    if (idsSeriesValidados.length > 0) {
+      if (
+        convertirAMilesimas(cantidad) !==
+        idsSeriesValidados.length * 1000
+      ) {
+        return res.status(400).json({
+          mensaje:
+            "La cantidad debe coincidir con las herramientas seleccionadas",
+        });
+      }
+    }
+
+    const resultadoPrestamo = await prestamoService.crearPrestamo(
       id_usuario,
       Number(id_material),
       cantidad,
       idLoteValidado,
-      idSerieValidado,
+      idsSeriesValidados,
       idDetalleProveedorValidado
     );
 
+    const respuesta = Array.isArray(resultadoPrestamo)
+      ? {
+          id_prestamo: resultadoPrestamo[0] ?? null,
+          ids_prestamos: resultadoPrestamo,
+        }
+      : {
+          id_prestamo: resultadoPrestamo,
+        };
+
     return res.status(201).json({
       mensaje: "Préstamo registrado correctamente",
-      id_prestamo,
+      ...respuesta,
     });
-
   } catch (error) {
     console.error("Error al registrar préstamo:", error);
-
     return res.status(error.status || 500).json({
       mensaje: error.status
         ? error.message

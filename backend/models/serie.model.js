@@ -19,7 +19,6 @@ const obtenerSeriesPorMaterial = async (id_material) => {
       s.tipo_codigo,
       s.estado,
       s.observaciones,
-      s.es_temporal,
       s.fecha_registro
 
     FROM serie_material s
@@ -35,9 +34,7 @@ const obtenerSeriesPorMaterial = async (id_material) => {
 
     WHERE s.id_material = $1
 
-    ORDER BY
-      s.es_temporal DESC,
-      s.id_serie ASC
+    ORDER BY s.id_serie ASC
     `,
     [id_material]
   );
@@ -72,8 +69,7 @@ const actualizarSerie = async ({
         numero_serie,
         codigo_producto,
         tipo_codigo,
-        estado,
-        es_temporal
+        estado
 
       FROM serie_material
 
@@ -168,8 +164,7 @@ const actualizarSerie = async ({
       SET
         numero_serie = $1,
         codigo_producto = $2,
-        tipo_codigo = $3,
-        es_temporal = FALSE
+        tipo_codigo = $3
 
       WHERE id_serie = $4
 
@@ -182,7 +177,6 @@ const actualizarSerie = async ({
         tipo_codigo,
         estado,
         observaciones,
-        es_temporal,
         fecha_registro
       `,
       [

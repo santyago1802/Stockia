@@ -190,12 +190,26 @@ const crearPrestamo = async (
   id_material,
   cantidad,
   id_lote = null,
-  id_serie = null,
+  ids_series = [],
   id_detalle_proveedor = null
 ) => {
   const cliente = await pool.connect();
 
   let transaccionIniciada = false;
+
+  const seriesSolicitadas = Array.isArray(ids_series)
+    ? ids_series.map(Number)
+    : ids_series !== null && ids_series !== undefined
+      ? [Number(ids_series)]
+      : [];
+
+  if (
+    seriesSolicitadas.some((id) => !Number.isInteger(id) || id <= 0) ||
+    new Set(seriesSolicitadas).size !== seriesSolicitadas.length
+  ) {
+    cliente.release();
+    throw crearError("La selección de series no es válida");
+  }
 
   try {
     await cliente.query("BEGIN");
@@ -240,25 +254,32 @@ const crearPrestamo = async (
       );
     }
 
-    if (controlaVencimiento && (!id_lote || id_serie)) {
+    if (controlaVencimiento && (!id_lote || seriesSolicitadas.length > 0)) {
       throw crearError(
         "Debes seleccionar un lote para solicitar este material"
       );
     }
 
-    if (controlaSerie && (!id_serie || id_lote)) {
+    if (controlaSerie && (seriesSolicitadas.length === 0 || id_lote)) {
       throw crearError(
-        "Debes seleccionar una serie para solicitar este material"
+        "Debes seleccionar al menos una serie para solicitar este material"
       );
     }
 
-    if (controlaSerie && convertirAMilesimas(cantidad, false) !== 1000) {
+    if (
+      controlaSerie &&
+      convertirAMilesimas(cantidad, false) !== seriesSolicitadas.length * 1000
+    ) {
       throw crearError(
-        "Los materiales controlados por serie se solicitan de una unidad a la vez"
+        "La cantidad debe coincidir con las herramientas seleccionadas"
       );
     }
 
-    if (!controlaVencimiento && !controlaSerie && (id_lote || id_serie)) {
+    if (
+      !controlaVencimiento &&
+      !controlaSerie &&
+      (id_lote || seriesSolicitadas.length > 0)
+    ) {
       throw crearError(
         "Este material no utiliza control por lote ni por serie"
       );
@@ -346,50 +367,140 @@ const crearPrestamo = async (
     }
 
     // 4. MATERIAL CONTROLADO POR SERIE
+    // Cada serie se registra en su propio préstamo para que las
+    // devoluciones, el historial y el detalle sigan identificando
+    // exactamente una herramienta, sin alterar el esquema existente.
 
     if (controlaSerie) {
-      const serie = await cliente.query(
+      const consultaSeries = await cliente.query(
         `
         SELECT
           id_serie,
           id_material,
           id_detalle_proveedor,
           estado
-
         FROM serie_material
-
-        WHERE id_serie = $1
-
+        WHERE id_serie = ANY($1::INTEGER[])
+        ORDER BY id_serie
         FOR UPDATE
         `,
-        [id_serie]
+        [seriesSolicitadas]
       );
 
-      if (serie.rows.length === 0) {
+      if (consultaSeries.rows.length !== seriesSolicitadas.length) {
         throw crearError(
-          "El número de serie seleccionado no existe",
+          "Una o varias herramientas seleccionadas no existen",
           404
         );
       }
 
-      const seleccionada = serie.rows[0];
+      const seriesPorId = new Map(
+        consultaSeries.rows.map((serie) => [
+          Number(serie.id_serie),
+          serie
+        ])
+      );
 
-      if (
-        Number(seleccionada.id_material) !== Number(id_material)
-      ) {
-        throw crearError(
-          "La serie seleccionada no pertenece al material solicitado"
+      // Conservar el orden de selección enviado desde la interfaz.
+      const seriesValidadas = seriesSolicitadas.map((idSerie) => {
+        const serie = seriesPorId.get(idSerie);
+
+        if (!serie) {
+          throw crearError(
+            "Una herramienta seleccionada no existe",
+            404
+          );
+        }
+
+        if (Number(serie.id_material) !== Number(id_material)) {
+          throw crearError(
+            "Una herramienta seleccionada no pertenece al material solicitado"
+          );
+        }
+
+        if (serie.estado !== "disponible") {
+          throw crearError(
+            `La herramienta con serie ${idSerie} ya no está disponible`
+          );
+        }
+
+        return serie;
+      });
+
+      const idsPrestamos = [];
+
+      for (const serie of seriesValidadas) {
+        const encabezado = await cliente.query(
+          `
+          INSERT INTO prestamo (
+            id_usuario,
+            fecha_prestamo,
+            estado
+          )
+          VALUES ($1, CURRENT_TIMESTAMP, 'pendiente')
+          RETURNING id_prestamo
+          `,
+          [id_usuario]
         );
+
+        const idPrestamoSerie =
+          encabezado.rows[0].id_prestamo;
+
+        await cliente.query(
+          `
+          INSERT INTO detalle_prestamo (
+            id_prestamo,
+            id_material,
+            cantidad,
+            id_lote,
+            id_serie,
+            id_detalle_proveedor
+          )
+          VALUES ($1, $2, 1, NULL, $3, $4)
+          `,
+          [
+            idPrestamoSerie,
+            id_material,
+            serie.id_serie,
+            serie.id_detalle_proveedor
+          ]
+        );
+
+        // El trigger existente de movimientos mantiene el stock
+        // y el estado de la serie, según la configuración actual.
+        await cliente.query(
+          `
+          INSERT INTO movimiento (
+            id_prestamo,
+            id_material,
+            cantidad,
+            observacion,
+            id_usuario,
+            id_tipo_movimiento,
+            id_lote,
+            id_serie,
+            id_detalle_proveedor
+          )
+          VALUES ($1, $2, 1, $3, $4, $5, NULL, $6, $7)
+          `,
+          [
+            idPrestamoSerie,
+            id_material,
+            "Salida por préstamo",
+            id_usuario,
+            2,
+            serie.id_serie,
+            serie.id_detalle_proveedor
+          ]
+        );
+
+        idsPrestamos.push(idPrestamoSerie);
       }
 
-      if (seleccionada.estado !== "disponible") {
-        throw crearError(
-          "La serie seleccionada no está disponible"
-        );
-      }
+      await cliente.query("COMMIT");
+      transaccionIniciada = false;
 
-      idDetalleProveedor =
-        seleccionada.id_detalle_proveedor;
+      return idsPrestamos;
     }
 
     // 5. MATERIAL NORMAL
