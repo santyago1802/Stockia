@@ -1,4 +1,3 @@
-
 const pool = require("../db/pool");
 
 // ==========================================
@@ -82,11 +81,11 @@ const crearMaterial = async (
     // EVITAR REGISTROS DUPLICADOS SIMULTÁNEOS
     // ==========================================
 
-    // Serializa los registros del mismo nombre y categoría.
+    // Bloquea temporalmente los registros del mismo nombre.
     // Evita que dos solicitudes simultáneas creen el mismo material.
 
     const claveMaterial =
-      `${Number(id_categoria)}:${nombreNormalizado.toLowerCase()}`;
+      nombreNormalizado.toLocaleLowerCase("es");
 
     await cliente.query(
       `
@@ -103,19 +102,15 @@ const crearMaterial = async (
       `
       SELECT
         id_material,
+        id_categoria,
         controla_vencimiento,
         controla_serie
       FROM material
-      WHERE
-        id_categoria = $1
-        AND LOWER(TRIM(nombre_material)) = LOWER(TRIM($2))
+      WHERE LOWER(TRIM(nombre_material)) = LOWER(TRIM($1))
       LIMIT 1
       FOR UPDATE
       `,
-      [
-        id_categoria,
-        nombreNormalizado,
-      ]
+      [nombreNormalizado]
     );
 
     let id_material;
@@ -128,15 +123,32 @@ const crearMaterial = async (
 
       const material = materialExistente.rows[0];
 
-      // No crear otro material si sus controles
-      // son diferentes a los del registro existente.
+      // No crear otro material si pertenece
+      // a una categoría diferente.
 
       if (
-        material.controla_vencimiento !== controla_vencimiento ||
-        material.controla_serie !== controla_serie
+        Number(material.id_categoria) !==
+        Number(id_categoria)
       ) {
         const error = new Error(
-          "Ya existe un material con ese nombre y categoría, pero tiene una configuración de vencimiento o series diferente. Revisa el material existente antes de registrar la entrada."
+          "Ya existe un material con ese nombre en otra categoría. Verifica el catálogo antes de registrar la entrada."
+        );
+
+        error.status = 409;
+        throw error;
+      }
+
+      // Verificar que los controles coincidan
+      // con la configuración del material existente.
+
+      if (
+        material.controla_vencimiento !==
+          Boolean(controla_vencimiento) ||
+        material.controla_serie !==
+          Boolean(controla_serie)
+      ) {
+        const error = new Error(
+          "El material ya existe, pero sus controles de vencimiento o series son diferentes. Revisa la configuración del material existente."
         );
 
         error.status = 409;
@@ -171,7 +183,9 @@ const crearMaterial = async (
         ]
       );
 
-      id_material = resultadoMaterial.rows[0].id_material;
+      id_material =
+        resultadoMaterial.rows[0].id_material;
+
       materialCreado = true;
     }
 
@@ -179,8 +193,11 @@ const crearMaterial = async (
     // REGISTRAR ENTRADA DE INVENTARIO
     // ==========================================
 
-    // Siempre se registra una nueva relación
-    // proveedor-material para conservar trazabilidad.
+    // Si ya existe la relación material-proveedor,
+    // suma la cantidad a su stock actual.
+    //
+    // Si el proveedor es nuevo para el material,
+    // crea una nueva relación.
 
     const resultadoDetalle = await cliente.query(
       `
@@ -191,7 +208,12 @@ const crearMaterial = async (
         cantidad
       )
       VALUES ($1, $2, $3, $4)
-      RETURNING id_detalle_proveedor
+      ON CONFLICT (id_material, id_proveedor)
+      DO UPDATE SET
+        cantidad =
+          detalle_proveedor.cantidad + EXCLUDED.cantidad,
+        stock_minimo = EXCLUDED.stock_minimo
+      RETURNING id_detalle_proveedor, cantidad
       `,
       [
         id_material,
@@ -208,6 +230,8 @@ const crearMaterial = async (
       id_detalle_proveedor:
         resultadoDetalle.rows[0].id_detalle_proveedor,
       material_creado: materialCreado,
+      stock_proveedor_actualizado:
+        resultadoDetalle.rows[0].cantidad,
     };
 
   } catch (error) {
@@ -218,7 +242,6 @@ const crearMaterial = async (
     cliente.release();
   }
 };
-
 // ==========================================
 // EDITAR MATERIAL
 // ==========================================
@@ -272,7 +295,10 @@ const actualizarMaterial = async (
         ? controla_serie
         : controlaSerieActual;
 
-    if (controlaVencimientoFinal && controlaSerieFinal) {
+    if (
+      controlaVencimientoFinal &&
+      controlaSerieFinal
+    ) {
       const error = new Error(
         "Un material no puede tener simultáneamente control de vencimiento y control por número de serie."
       );
@@ -294,7 +320,8 @@ const actualizarMaterial = async (
         SELECT COUNT(*)::INTEGER AS total
         FROM lote_material l
         INNER JOIN detalle_proveedor dp
-          ON l.id_detalle_proveedor = dp.id_detalle_proveedor
+          ON l.id_detalle_proveedor =
+             dp.id_detalle_proveedor
         WHERE dp.id_material = $1
         `,
         [id]
@@ -382,7 +409,8 @@ const actualizarMaterial = async (
 
     return {
       id_material: Number(id),
-      controla_vencimiento: controlaVencimientoFinal,
+      controla_vencimiento:
+        controlaVencimientoFinal,
       controla_serie: controlaSerieFinal,
     };
 
@@ -394,12 +422,13 @@ const actualizarMaterial = async (
     cliente.release();
   }
 };
-
 // ==========================================
 // CONSULTAR PROVEEDORES POR MATERIAL
 // ==========================================
 
-const obtenerProveedoresPorMaterial = async (id_material) => {
+const obtenerProveedoresPorMaterial = async (
+  id_material
+) => {
   const resultado = await pool.query(
     `
     SELECT
