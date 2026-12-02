@@ -21,7 +21,7 @@ const obtenerMateriales = async (req, res) => {
 };
 
 // ==========================================
-// CREAR MATERIAL
+// REGISTRAR MATERIAL O NUEVA ENTRADA
 // ==========================================
 
 const crearMaterial = async (req, res) => {
@@ -77,7 +77,7 @@ const crearMaterial = async (req, res) => {
       });
     }
 
-    const nuevoMaterial = await materialService.crearMaterial(
+    const resultado = await materialService.crearMaterial(
       nombre_material,
       descripcion_material,
       id_categoria,
@@ -89,12 +89,16 @@ const crearMaterial = async (req, res) => {
     );
 
     return res.status(201).json({
-      mensaje: "Material creado correctamente",
-      id_material: nuevoMaterial,
+      mensaje: resultado.material_creado
+        ? "Material creado y entrada de inventario registrada correctamente"
+        : "Material existente: nueva entrada de inventario registrada correctamente",
+      id_material: resultado.id_material,
+      id_detalle_proveedor: resultado.id_detalle_proveedor,
+      material_creado: resultado.material_creado,
     });
 
   } catch (error) {
-    console.error("Error al crear material:", error);
+    console.error("Error al registrar material:", error);
 
     const status = error.status || 500;
 
@@ -102,7 +106,7 @@ const crearMaterial = async (req, res) => {
       mensaje:
         status >= 400 && status < 500
           ? error.message
-          : "No se pudo crear el material",
+          : "No se pudo registrar el material",
     });
   }
 };
@@ -151,9 +155,6 @@ const actualizarMaterial = async (req, res) => {
         mensaje: "El campo controla_serie debe ser verdadero o falso",
       });
     }
-
-    // El modelo conserva los valores actuales
-    // cuando alguno de los campos no viene en la petición.
 
     const materialActualizado = await materialService.actualizarMaterial(
       id,

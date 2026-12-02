@@ -39,7 +39,7 @@ const obtenerMateriales = async () => {
 };
 
 // ==========================================
-// REGISTRAR MATERIAL
+// REGISTRAR MATERIAL O NUEVA ENTRADA
 // ==========================================
 
 const crearMaterial = async (
@@ -57,6 +57,14 @@ const crearMaterial = async (
   try {
     await cliente.query("BEGIN");
 
+    const nombreNormalizado = String(nombre_material).trim();
+
+    if (!nombreNormalizado) {
+      const error = new Error("El nombre del material es obligatorio.");
+      error.status = 400;
+      throw error;
+    }
+
     // ==========================================
     // VALIDAR CONTROLES
     // ==========================================
@@ -71,37 +79,110 @@ const crearMaterial = async (
     }
 
     // ==========================================
-    // REGISTRAR MATERIAL
+    // EVITAR REGISTROS DUPLICADOS SIMULTÁNEOS
     // ==========================================
 
-    const resultadoMaterial = await cliente.query(
+    // Serializa los registros del mismo nombre y categoría.
+    // Evita que dos solicitudes simultáneas creen el mismo material.
+
+    const claveMaterial =
+      `${Number(id_categoria)}:${nombreNormalizado.toLowerCase()}`;
+
+    await cliente.query(
       `
-      INSERT INTO material (
-        nombre_material,
-        descripcion_material,
-        id_categoria,
+      SELECT pg_advisory_xact_lock(hashtext($1))
+      `,
+      [claveMaterial]
+    );
+
+    // ==========================================
+    // BUSCAR SI EL MATERIAL YA EXISTE
+    // ==========================================
+
+    const materialExistente = await cliente.query(
+      `
+      SELECT
+        id_material,
         controla_vencimiento,
         controla_serie
-      )
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING id_material
+      FROM material
+      WHERE
+        id_categoria = $1
+        AND LOWER(TRIM(nombre_material)) = LOWER(TRIM($2))
+      LIMIT 1
+      FOR UPDATE
       `,
       [
-        nombre_material,
-        descripcion_material,
         id_categoria,
-        controla_vencimiento,
-        controla_serie,
+        nombreNormalizado,
       ]
     );
 
-    const id_material = resultadoMaterial.rows[0].id_material;
+    let id_material;
+    let materialCreado = false;
+
+    if (materialExistente.rows.length > 0) {
+      // ==========================================
+      // MATERIAL EXISTENTE
+      // ==========================================
+
+      const material = materialExistente.rows[0];
+
+      // No crear otro material si sus controles
+      // son diferentes a los del registro existente.
+
+      if (
+        material.controla_vencimiento !== controla_vencimiento ||
+        material.controla_serie !== controla_serie
+      ) {
+        const error = new Error(
+          "Ya existe un material con ese nombre y categoría, pero tiene una configuración de vencimiento o series diferente. Revisa el material existente antes de registrar la entrada."
+        );
+
+        error.status = 409;
+        throw error;
+      }
+
+      id_material = material.id_material;
+
+    } else {
+      // ==========================================
+      // MATERIAL NUEVO
+      // ==========================================
+
+      const resultadoMaterial = await cliente.query(
+        `
+        INSERT INTO material (
+          nombre_material,
+          descripcion_material,
+          id_categoria,
+          controla_vencimiento,
+          controla_serie
+        )
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING id_material
+        `,
+        [
+          nombreNormalizado,
+          descripcion_material,
+          id_categoria,
+          controla_vencimiento,
+          controla_serie,
+        ]
+      );
+
+      id_material = resultadoMaterial.rows[0].id_material;
+      materialCreado = true;
+    }
 
     // ==========================================
-    // REGISTRAR PROVEEDOR E INVENTARIO GENERAL
+    // REGISTRAR ENTRADA DE INVENTARIO
     // ==========================================
 
-    await cliente.query(
+    // Siempre se registra una nueva relación
+    // proveedor-material para conservar trazabilidad.
+
+    const resultadoDetalle = await cliente.query(
       `
       INSERT INTO detalle_proveedor (
         id_material,
@@ -110,6 +191,7 @@ const crearMaterial = async (
         cantidad
       )
       VALUES ($1, $2, $3, $4)
+      RETURNING id_detalle_proveedor
       `,
       [
         id_material,
@@ -121,7 +203,12 @@ const crearMaterial = async (
 
     await cliente.query("COMMIT");
 
-    return id_material;
+    return {
+      id_material,
+      id_detalle_proveedor:
+        resultadoDetalle.rows[0].id_detalle_proveedor,
+      material_creado: materialCreado,
+    };
 
   } catch (error) {
     await cliente.query("ROLLBACK");
@@ -150,10 +237,6 @@ const actualizarMaterial = async (
   try {
     await cliente.query("BEGIN");
 
-    // ==========================================
-    // 1. CONSULTAR CONFIGURACIÓN ACTUAL
-    // ==========================================
-
     const materialActual = await cliente.query(
       `
       SELECT
@@ -179,10 +262,6 @@ const actualizarMaterial = async (
     const controlaSerieActual =
       materialActual.rows[0].controla_serie;
 
-    // ==========================================
-    // 2. CONSERVAR VALORES NO ENVIADOS
-    // ==========================================
-
     const controlaVencimientoFinal =
       typeof controla_vencimiento === "boolean"
         ? controla_vencimiento
@@ -192,10 +271,6 @@ const actualizarMaterial = async (
       typeof controla_serie === "boolean"
         ? controla_serie
         : controlaSerieActual;
-
-    // ==========================================
-    // 3. VALIDAR CONTROLES EXCLUYENTES
-    // ==========================================
 
     if (controlaVencimientoFinal && controlaSerieFinal) {
       const error = new Error(
@@ -207,7 +282,7 @@ const actualizarMaterial = async (
     }
 
     // ==========================================
-    // 4. VALIDAR DESACTIVACIÓN DE VENCIMIENTOS
+    // VALIDAR DESACTIVACIÓN DE VENCIMIENTOS
     // ==========================================
 
     if (
@@ -236,7 +311,7 @@ const actualizarMaterial = async (
     }
 
     // ==========================================
-    // 5. VALIDAR DESACTIVACIÓN DE SERIES
+    // VALIDAR DESACTIVACIÓN DE SERIES
     // ==========================================
 
     if (
@@ -263,7 +338,7 @@ const actualizarMaterial = async (
     }
 
     // ==========================================
-    // 6. ACTUALIZAR MATERIAL
+    // ACTUALIZAR MATERIAL
     // ==========================================
 
     await cliente.query(
@@ -288,7 +363,7 @@ const actualizarMaterial = async (
     );
 
     // ==========================================
-    // 7. ACTUALIZAR STOCK MÍNIMO
+    // ACTUALIZAR STOCK MÍNIMO
     // ==========================================
 
     await cliente.query(

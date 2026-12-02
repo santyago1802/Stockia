@@ -2,6 +2,64 @@
 const prestamoService = require("../services/prestamo.service");
 
 // ==========================================
+// VALIDAR CANTIDADES DECIMALES
+// ==========================================
+
+const validarCantidad = (valor, permitirCero = false) => {
+  if (
+    valor === undefined ||
+    valor === null ||
+    String(valor).trim() === ""
+  ) {
+    return false;
+  }
+
+  const texto = String(valor).trim();
+
+  if (!/^\d+(\.\d{1,3})?$/.test(texto)) {
+    return false;
+  }
+
+  const numero = Number(texto);
+
+  if (!Number.isFinite(numero)) {
+    return false;
+  }
+
+  return permitirCero ? numero >= 0 : numero > 0;
+};
+
+// ==========================================
+// CONVERTIR CANTIDADES A MILÉSIMAS
+// ==========================================
+
+const convertirAMilesimas = (valor) => {
+  const texto = String(valor).trim();
+  const partes = texto.split(".");
+
+  const enteros = Number(partes[0]);
+  const decimales = Number(
+    (partes[1] || "").padEnd(3, "0")
+  );
+
+  return enteros * 1000 + decimales;
+};
+
+// ==========================================
+// VALIDAR IDENTIFICADORES
+// ==========================================
+
+const validarId = (valor) => {
+  return (
+    valor !== undefined &&
+    valor !== null &&
+    /^\d+$/.test(String(valor)) &&
+    Number.isSafeInteger(Number(valor)) &&
+    Number(valor) > 0
+  );
+};
+
+// ==========================================
 // REGISTRAR PRÉSTAMO
 // ==========================================
 
@@ -13,39 +71,27 @@ const crearPrestamo = async (req, res) => {
       id_lote,
       id_serie,
       id_detalle_proveedor,
-    } = req.body;
+    } = req.body || {};
 
-    // El usuario se obtiene del JWT.
     const id_usuario = req.usuario.id_usuario;
 
-    // ==========================================
-    // VALIDAR MATERIAL
-    // ==========================================
-
-    if (!Number.isInteger(Number(id_material)) || Number(id_material) <= 0) {
+    if (!validarId(id_material)) {
       return res.status(400).json({
         mensaje: "El material seleccionado no es válido",
       });
     }
 
-    // ==========================================
-    // VALIDAR CANTIDAD
-    // ==========================================
-
-    if (!Number.isInteger(Number(cantidad)) || Number(cantidad) <= 0) {
+    if (!validarCantidad(cantidad)) {
       return res.status(400).json({
-        mensaje: "La cantidad debe ser un número entero mayor que 0",
+        mensaje:
+          "La cantidad debe ser mayor que cero y tener máximo 3 decimales",
       });
     }
-
-    // ==========================================
-    // VALIDAR LOTE
-    // ==========================================
 
     let idLoteValidado = null;
 
     if (id_lote !== undefined && id_lote !== null) {
-      if (!Number.isInteger(Number(id_lote)) || Number(id_lote) <= 0) {
+      if (!validarId(id_lote)) {
         return res.status(400).json({
           mensaje: "El lote seleccionado no es válido",
         });
@@ -54,14 +100,10 @@ const crearPrestamo = async (req, res) => {
       idLoteValidado = Number(id_lote);
     }
 
-    // ==========================================
-    // VALIDAR NÚMERO DE SERIE
-    // ==========================================
-
     let idSerieValidado = null;
 
     if (id_serie !== undefined && id_serie !== null) {
-      if (!Number.isInteger(Number(id_serie)) || Number(id_serie) <= 0) {
+      if (!validarId(id_serie)) {
         return res.status(400).json({
           mensaje: "El número de serie seleccionado no es válido",
         });
@@ -70,31 +112,21 @@ const crearPrestamo = async (req, res) => {
       idSerieValidado = Number(id_serie);
     }
 
-    // ==========================================
-    // VALIDAR PROVEEDOR
-    // ==========================================
-
     let idDetalleProveedorValidado = null;
 
     if (
       id_detalle_proveedor !== undefined &&
       id_detalle_proveedor !== null
     ) {
-      if (
-        !Number.isInteger(Number(id_detalle_proveedor)) ||
-        Number(id_detalle_proveedor) <= 0
-      ) {
+      if (!validarId(id_detalle_proveedor)) {
         return res.status(400).json({
           mensaje: "El proveedor seleccionado no es válido",
         });
       }
 
-      idDetalleProveedorValidado = Number(id_detalle_proveedor);
+      idDetalleProveedorValidado =
+        Number(id_detalle_proveedor);
     }
-
-    // ==========================================
-    // VALIDAR LOTE Y SERIE
-    // ==========================================
 
     if (idLoteValidado !== null && idSerieValidado !== null) {
       return res.status(400).json({
@@ -103,14 +135,10 @@ const crearPrestamo = async (req, res) => {
       });
     }
 
-    // ==========================================
-    // REGISTRAR PRÉSTAMO
-    // ==========================================
-
     const id_prestamo = await prestamoService.crearPrestamo(
       id_usuario,
       Number(id_material),
-      Number(cantidad),
+      cantidad,
       idLoteValidado,
       idSerieValidado,
       idDetalleProveedorValidado
@@ -167,9 +195,10 @@ const obtenerHistorialPorUsuario = async (req, res) => {
   try {
     const id_usuario = req.usuario.id_usuario;
 
-    const historial = await prestamoService.obtenerHistorialPorUsuario(
-      id_usuario
-    );
+    const historial =
+      await prestamoService.obtenerHistorialPorUsuario(
+        id_usuario
+      );
 
     return res.json({
       mensaje: "Historial consultado correctamente",
@@ -188,27 +217,208 @@ const obtenerHistorialPorUsuario = async (req, res) => {
 };
 
 // ==========================================
-// DEVOLVER PRÉSTAMO
+// REGISTRAR DEVOLUCIÓN PARCIAL O TOTAL
 // ==========================================
 
 const devolverPrestamo = async (req, res) => {
   try {
     const { id } = req.params;
-    const id_usuario = req.usuario.id_usuario;
 
-    if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+    const {
+      detalles,
+      observacion,
+    } = req.body || {};
+
+    const id_usuario = req.usuario.id_usuario;
+    const rol = req.usuario.rol;
+
+    // 1. VALIDAR ROL
+
+    if (rol !== "Instructor") {
+      return res.status(403).json({
+        mensaje:
+          "Solo los instructores pueden registrar devoluciones",
+      });
+    }
+
+    // 2. VALIDAR ID DEL PRÉSTAMO
+
+    if (!validarId(id)) {
       return res.status(400).json({
         mensaje: "El ID del préstamo no es válido",
       });
     }
 
-    await prestamoService.devolverPrestamo(
-      Number(id),
-      id_usuario
-    );
+    // 3. VALIDAR DETALLES
 
-    return res.json({
-      mensaje: "Préstamo devuelto correctamente",
+    if (!Array.isArray(detalles) || detalles.length === 0) {
+      return res.status(400).json({
+        mensaje:
+          "Debes enviar al menos un material para devolver",
+      });
+    }
+
+    if (
+      observacion !== undefined &&
+      observacion !== null &&
+      typeof observacion !== "string"
+    ) {
+      return res.status(400).json({
+        mensaje: "La observación general no es válida",
+      });
+    }
+
+    if (
+      typeof observacion === "string" &&
+      observacion.trim().length > 1000
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "La observación general no puede superar los 1000 caracteres",
+      });
+    }
+
+    const materialesIncluidos = new Set();
+    const detallesValidados = [];
+
+    // 4. VALIDAR CADA MATERIAL
+
+    for (const detalle of detalles) {
+      if (
+        !detalle ||
+        typeof detalle !== "object" ||
+        Array.isArray(detalle)
+      ) {
+        return res.status(400).json({
+          mensaje: "Uno de los detalles de devolución no es válido",
+        });
+      }
+
+      const {
+        id_material,
+        cantidad_buena = "0",
+        cantidad_danada = "0",
+        cantidad_bloqueada_vencimiento = "0",
+        observacion_dano = null,
+      } = detalle;
+
+      if (!validarId(id_material)) {
+        return res.status(400).json({
+          mensaje:
+            "Uno de los materiales enviados no es válido",
+        });
+      }
+
+      const idMaterial = Number(id_material);
+
+      if (materialesIncluidos.has(idMaterial)) {
+        return res.status(400).json({
+          mensaje:
+            "No puedes enviar dos veces el mismo material",
+        });
+      }
+
+      materialesIncluidos.add(idMaterial);
+
+      // 5. VALIDAR CANTIDADES
+
+      if (
+        !validarCantidad(cantidad_buena, true) ||
+        !validarCantidad(cantidad_danada, true) ||
+        !validarCantidad(
+          cantidad_bloqueada_vencimiento,
+          true
+        )
+      ) {
+        return res.status(400).json({
+          mensaje:
+            "Las cantidades deben ser iguales o mayores que cero y tener máximo 3 decimales",
+        });
+      }
+
+      const buenaMil = convertirAMilesimas(cantidad_buena);
+      const danadaMil = convertirAMilesimas(cantidad_danada);
+
+      const bloqueadaMil = convertirAMilesimas(
+        cantidad_bloqueada_vencimiento
+      );
+
+      const totalMil =
+        buenaMil + danadaMil + bloqueadaMil;
+
+      if (totalMil <= 0) {
+        return res.status(400).json({
+          mensaje:
+            "Cada material debe tener al menos una cantidad clasificada",
+        });
+      }
+
+      // 6. VALIDAR DESCRIPCIÓN DEL DAÑO
+
+      if (
+        observacion_dano !== undefined &&
+        observacion_dano !== null &&
+        typeof observacion_dano !== "string"
+      ) {
+        return res.status(400).json({
+          mensaje:
+            "La observación del daño no es válida",
+        });
+      }
+
+      if (
+        typeof observacion_dano === "string" &&
+        observacion_dano.trim().length > 1000
+      ) {
+        return res.status(400).json({
+          mensaje:
+            "La descripción del daño no puede superar los 1000 caracteres",
+        });
+      }
+
+      if (
+        danadaMil > 0 &&
+        (
+          typeof observacion_dano !== "string" ||
+          observacion_dano.trim() === ""
+        )
+      ) {
+        return res.status(400).json({
+          mensaje:
+            "Debes describir el daño de los materiales que devuelves",
+        });
+      }
+
+      // 7. PREPARAR DETALLE VALIDADO
+
+      detallesValidados.push({
+        id_material: idMaterial,
+
+        cantidad_buena: String(cantidad_buena),
+        cantidad_danada: String(cantidad_danada),
+
+        cantidad_bloqueada_vencimiento: String(
+          cantidad_bloqueada_vencimiento
+        ),
+
+        observacion_dano:
+          observacion_dano?.trim() || null,
+      });
+    }
+
+    // 8. REGISTRAR DEVOLUCIÓN
+
+    const resultado =
+      await prestamoService.devolverPrestamo(
+        Number(id),
+        id_usuario,
+        detallesValidados,
+        observacion?.trim() || null
+      );
+
+    return res.status(200).json({
+      mensaje: "Devolución registrada correctamente",
+      resultado,
     });
 
   } catch (error) {
@@ -217,7 +427,7 @@ const devolverPrestamo = async (req, res) => {
     return res.status(error.status || 500).json({
       mensaje: error.status
         ? error.message
-        : "Error al devolver el préstamo",
+        : "Error al registrar la devolución",
     });
   }
 };

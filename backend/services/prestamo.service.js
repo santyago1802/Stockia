@@ -2,10 +2,10 @@
 const prestamoModel = require("../models/prestamo.model");
 
 // ==========================================
-// REGISTRAR PRÉSTAMO
+// CREAR PRÉSTAMO
 // ==========================================
 
-const crearPrestamo = (
+const crearPrestamo = async (
   id_usuario,
   id_material,
   cantidad,
@@ -13,7 +13,7 @@ const crearPrestamo = (
   id_serie = null,
   id_detalle_proveedor = null
 ) => {
-  return prestamoModel.crearPrestamo(
+  return await prestamoModel.crearPrestamo(
     id_usuario,
     id_material,
     cantidad,
@@ -27,30 +27,37 @@ const crearPrestamo = (
 // CONSULTAR PRÉSTAMOS
 // ==========================================
 
-const obtenerPrestamos = (id_usuario, rol) => {
-  return prestamoModel.obtenerPrestamos(
+const obtenerPrestamos = async (id_usuario, rol) => {
+  return await prestamoModel.obtenerPrestamos(
     id_usuario,
     rol
   );
 };
 
 // ==========================================
-// CONSULTAR HISTORIAL
+// REGISTRAR DEVOLUCIÓN PARCIAL
 // ==========================================
 
-const obtenerHistorialPorUsuario = (id_usuario) => {
-  return prestamoModel.obtenerHistorialPorUsuario(
-    id_usuario
+const devolverPrestamo = async (
+  id,
+  id_usuario,
+  detalles,
+  observacion = null
+) => {
+  return await prestamoModel.devolverPrestamo(
+    id,
+    id_usuario,
+    detalles,
+    observacion
   );
 };
 
 // ==========================================
-// DEVOLVER PRÉSTAMO
+// HISTORIAL POR USUARIO
 // ==========================================
 
-const devolverPrestamo = (id, id_usuario) => {
-  return prestamoModel.devolverPrestamo(
-    id,
+const obtenerHistorialPorUsuario = async (id_usuario) => {
+  return await prestamoModel.obtenerHistorialPorUsuario(
     id_usuario
   );
 };
@@ -62,6 +69,6 @@ const devolverPrestamo = (id, id_usuario) => {
 module.exports = {
   crearPrestamo,
   obtenerPrestamos,
-  obtenerHistorialPorUsuario,
   devolverPrestamo,
+  obtenerHistorialPorUsuario,
 };

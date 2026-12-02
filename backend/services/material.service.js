@@ -1,3 +1,4 @@
+
 const materialModel = require("../models/material.model");
 
 // ==========================================
@@ -9,7 +10,7 @@ const obtenerMateriales = () => {
 };
 
 // ==========================================
-// CREAR MATERIAL
+// REGISTRAR MATERIAL O ENTRADA
 // ==========================================
 
 const crearMaterial = (

@@ -116,13 +116,28 @@ function Devoluciones() {
     try {
       const token = localStorage.getItem("token");
 
+      const cantidad = Number(prestamo.cantidad);
+
       const respuesta = await fetch(
         `${API}/prestamos/${prestamo.id_prestamo}/devolver`,
         {
           method: "PUT",
           headers: {
             Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
           },
+          body: JSON.stringify({
+            detalles: [
+              {
+                id_material: prestamo.id_material,
+                cantidad_buena: cantidad,
+                cantidad_danada: 0,
+                cantidad_bloqueada_vencimiento: 0,
+                cantidad_sin_clasificar: 0,
+              },
+            ],
+            observacion: "",
+          }),
         }
       );
 
