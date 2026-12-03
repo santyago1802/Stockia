@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import "../styles/perfil.css";
@@ -64,13 +64,16 @@ function Perfil() {
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
 
-  const encabezados = {
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-  };
+  const encabezados = useMemo(
+    () => ({
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    }),
+    [token]
+  );
 
   // Consultar los datos del perfil
-  const cargarPerfil = async () => {
+  const cargarPerfil = useCallback(async () => {
     const respuesta = await fetch(`${API}/usuarios/perfil`, {
       headers: encabezados,
     });
@@ -87,10 +90,10 @@ function Perfil() {
     setNombre(usuarioActual.nombre_usuario);
     setApellido(usuarioActual.apellido_usuario);
     setCorreo(usuarioActual.correo_usuario);
-  };
+  }, [API, encabezados]);
 
   // Consultar historial de préstamos
-  const cargarPrestamos = async () => {
+  const cargarPrestamos = useCallback(async () => {
     const respuesta = await fetch(`${API}/prestamos/historial`, {
       headers: encabezados,
     });
@@ -102,10 +105,10 @@ function Perfil() {
     }
 
     setPrestamos(datos.historial || []);
-  };
+  }, [API, encabezados]);
 
   // Consultar movimientos recientes
-  const cargarMovimientos = async () => {
+  const cargarMovimientos = useCallback(async () => {
     const respuesta = await fetch(`${API}/movimientos/perfil`, {
       headers: encabezados,
     });
@@ -117,35 +120,47 @@ function Perfil() {
     }
 
     setMovimientos(datos.movimientos || []);
-  };
+  }, [API, encabezados]);
 
   useEffect(() => {
-    if (!token) {
-      setError("No se encontró una sesión activa. Inicia sesión nuevamente.");
-      setCargando(false);
-      return;
-    }
+    let cancelado = false;
 
-    const cargarDatos = async () => {
-      try {
-        await Promise.all([
-          cargarPerfil(),
-          cargarPrestamos(),
-          cargarMovimientos(),
-        ]);
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Ocurrió un error al cargar el perfil"
-        );
-      } finally {
+    queueMicrotask(() => {
+      if (cancelado) return;
+
+      if (!token) {
+        setError("No se encontró una sesión activa. Inicia sesión nuevamente.");
         setCargando(false);
+        return;
       }
-    };
 
-    cargarDatos();
-  }, []);
+      const cargarDatos = async () => {
+        try {
+          await Promise.all([
+            cargarPerfil(),
+            cargarPrestamos(),
+            cargarMovimientos(),
+          ]);
+        } catch (err) {
+          if (!cancelado) {
+            setError(
+              err instanceof Error
+                ? err.message
+                : "Ocurrió un error al cargar el perfil"
+            );
+          }
+        } finally {
+          if (!cancelado) setCargando(false);
+        }
+      };
+
+      void cargarDatos();
+    });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [token, cargarPerfil, cargarPrestamos, cargarMovimientos]);
 
   // Actualizar información personal
   const actualizarDatos = async () => {

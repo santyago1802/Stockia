@@ -266,7 +266,6 @@
 
 /* ==========================================
    MODAL DE EDICIÓN MÁS ANCHO
-   Solo afecta al modal que contiene los identificadores por serie.
 ========================================== */
 .editar-material-modal:has(.gestion-series-seccion) {
   width: min(900px, calc(100vw - 48px)) !important;
@@ -310,21 +309,163 @@
   cursor: pointer;
 }
 
-.gestion-series-btn-escanear:hover:not(:disabled) {
+.gestion-series-btn-escanear:hover:not(:disabled) { background: #cce9d7; }
+.gestion-series-btn-escanear:disabled { opacity: .55; cursor: not-allowed; }
+
+@media (max-width: 600px) {
+  .gestion-series-codigo-fila { flex-wrap: wrap; }
+  .gestion-series-btn-escanear { width: 100%; }
+}
+
+
+/* ==========================================
+   DESPLEGABLES DE HERRAMIENTAS SERIADAS
+   Integrados a la paleta original de Stockia
+========================================== */
+
+.gestion-series-desplegable {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #d7e1d8;
+  border-radius: 12px;
+  background: #f7faf7;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+
+.gestion-series-desplegable:hover {
+  border-color: #a9c9b2;
+}
+
+.gestion-series-desplegable[open] {
+  border-color: #a9c9b2;
+  background: #f0f6f1;
+  box-shadow: 0 2px 8px rgba(0, 84, 61, .06);
+}
+
+.gestion-series-resumen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+  outline: none;
+  transition: background .18s ease;
+}
+
+.gestion-series-resumen::-webkit-details-marker { display: none; }
+.gestion-series-resumen::marker { content: ""; }
+
+.gestion-series-resumen:hover,
+.gestion-series-desplegable[open] > .gestion-series-resumen {
+  background: #eef7ef;
+}
+
+.gestion-series-resumen:focus-visible {
+  box-shadow: inset 0 0 0 2px #08734f;
+}
+
+.gestion-series-resumen-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gestion-series-resumen-info strong {
+  color: #17251c;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.gestion-series-flecha {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  background: #e1f1e6;
+  color: #00543d;
+  font-size: 17px;
+  line-height: 1;
+  transition: transform .2s ease, background .2s ease;
+}
+
+.gestion-series-desplegable[open] .gestion-series-flecha {
+  transform: rotate(180deg);
   background: #cce9d7;
 }
 
-.gestion-series-btn-escanear:disabled {
-  opacity: .55;
-  cursor: not-allowed;
+.gestion-series-desplegable-contenido {
+  padding: 14px;
+  border-top: 1px solid #dce5dd;
+  animation: serie-aparecer .18s ease;
+}
+
+.gestion-series-desplegable .gestion-series-campos {
+  margin-bottom: 12px;
+}
+
+.gestion-series-desplegable .gestion-series-campo label {
+  color: #536b83;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.gestion-series-desplegable .gestion-series-campo input,
+.gestion-series-desplegable .gestion-series-campo select {
+  min-height: 32px;
+  height: 32px;
+  color: #17334a;
+  font-size: 10px;
+}
+
+.gestion-series-desplegable .gestion-series-item-pie {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+}
+
+.gestion-series-desplegable .gestion-series-item-pie small {
+  flex: 1 1 100%;
+  margin-bottom: 2px;
+  color: #536b83;
+  font-size: 9px;
+}
+
+.gestion-series-desplegable .gestion-series-item-pie small.bloqueada {
+  color: #a52c28;
+}
+
+.gestion-series-desplegable .gestion-series-item-pie button {
+  min-height: 29px;
+  font-size: 9px;
+}
+
+@keyframes serie-aparecer {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (max-width: 600px) {
-  .gestion-series-codigo-fila {
-    flex-wrap: wrap;
+  .gestion-series-resumen { padding: 10px 12px; }
+  .gestion-series-desplegable-contenido { padding: 12px; }
+  .gestion-series-desplegable .gestion-series-item-pie {
+    align-items: stretch;
+    flex-direction: column;
   }
-
-  .gestion-series-btn-escanear {
+  .gestion-series-desplegable .gestion-series-item-pie button {
     width: 100%;
   }
 }

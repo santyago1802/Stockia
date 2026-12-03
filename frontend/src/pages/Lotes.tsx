@@ -78,15 +78,15 @@ function Lotes() {
 
   const usuarioGuardado = localStorage.getItem("usuario");
 
-  let rol = "";
-
-  try {
-    rol = usuarioGuardado
-      ? JSON.parse(usuarioGuardado).rol
-      : "";
-  } catch {
-    rol = "";
-  }
+  const rol = (() => {
+    try {
+      return usuarioGuardado
+        ? JSON.parse(usuarioGuardado).rol
+        : "";
+    } catch {
+      return "";
+    }
+  })();
 
   const esCoordinador = rol === "Coordinador";
   const esInstructor = rol === "Instructor";

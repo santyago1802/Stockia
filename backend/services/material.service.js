@@ -21,7 +21,9 @@ const crearMaterial = (
   stock_minimo,
   cantidad,
   controla_vencimiento,
-  controla_serie = false
+  controla_serie = false,
+  unidad_medida = "unidad",
+  gestion = {}
 ) => {
   return materialModel.crearMaterial(
     nombre_material,
@@ -31,7 +33,9 @@ const crearMaterial = (
     stock_minimo,
     cantidad,
     controla_vencimiento,
-    controla_serie
+    controla_serie,
+    unidad_medida,
+    gestion
   );
 };
 
@@ -46,7 +50,9 @@ const actualizarMaterial = (
   id_categoria,
   stock_minimo,
   controla_vencimiento,
-  controla_serie = false
+  controla_serie = false,
+  unidad_medida,
+  gestion = {}
 ) => {
   return materialModel.actualizarMaterial(
     id,
@@ -55,7 +61,9 @@ const actualizarMaterial = (
     id_categoria,
     stock_minimo,
     controla_vencimiento,
-    controla_serie
+    controla_serie,
+    unidad_medida,
+    gestion
   );
 };
 
@@ -64,7 +72,9 @@ const actualizarMaterial = (
 // ==========================================
 
 const obtenerProveedoresPorMaterial = (id_material) => {
-  return materialModel.obtenerProveedoresPorMaterial(id_material);
+  return materialModel.obtenerProveedoresPorMaterial(
+    id_material
+  );
 };
 
 // ==========================================

@@ -1,4 +1,3 @@
-
 const pool = require("../db/pool");
 
 // ==========================================
@@ -10,6 +9,9 @@ const obtenerMovimientos = async ({ mes, anio, tipo }) => {
     SELECT
       m.id_movimiento,
       m.id_prestamo,
+      m.id_detalle_proveedor,
+      m.id_lote,
+      m.id_serie,
       m.cantidad,
       m.observacion,
       m.fecha_movimiento,
@@ -48,7 +50,11 @@ const obtenerMovimientos = async ({ mes, anio, tipo }) => {
     consulta += ` AND LOWER(tm.tipo_movimiento) = $${valores.length}`;
   }
 
-  consulta += ` ORDER BY m.fecha_movimiento DESC, m.id_movimiento DESC`;
+  consulta += `
+    ORDER BY
+      m.fecha_movimiento DESC,
+      m.id_movimiento DESC
+  `;
 
   const resultado = await pool.query(consulta, valores);
 
@@ -71,8 +77,9 @@ const obtenerResumenMovimientos = async ({ mes, anio, tipo }) => {
             THEN m.cantidad
             ELSE 0
           END
-        ), 0
-      )::INTEGER AS total_entradas,
+        ),
+        0
+      ) AS total_entradas,
 
       COALESCE(
         SUM(
@@ -81,8 +88,9 @@ const obtenerResumenMovimientos = async ({ mes, anio, tipo }) => {
             THEN m.cantidad
             ELSE 0
           END
-        ), 0
-      )::INTEGER AS total_salidas
+        ),
+        0
+      ) AS total_salidas
 
     FROM movimiento m
     INNER JOIN tipo_movimiento tm
@@ -118,6 +126,9 @@ const obtenerResumenMovimientos = async ({ mes, anio, tipo }) => {
 
 const registrarEntrada = async ({
   id_material,
+  id_detalle_proveedor,
+  id_lote,
+  id_serie,
   cantidad,
   observacion,
   id_usuario,
@@ -130,7 +141,10 @@ const registrarEntrada = async ({
       observacion,
       fecha_movimiento,
       id_usuario,
-      id_tipo_movimiento
+      id_tipo_movimiento,
+      id_detalle_proveedor,
+      id_lote,
+      id_serie
     )
     SELECT
       NULL,
@@ -139,12 +153,19 @@ const registrarEntrada = async ({
       $3,
       CURRENT_TIMESTAMP,
       $4,
-      tm.id_tipo_movimiento
+      tm.id_tipo_movimiento,
+      $5,
+      $6,
+      $7
     FROM tipo_movimiento tm
     WHERE LOWER(tm.tipo_movimiento) = 'entrada'
     RETURNING
       id_movimiento,
+      id_prestamo,
       id_material,
+      id_detalle_proveedor,
+      id_lote,
+      id_serie,
       cantidad,
       observacion,
       fecha_movimiento,
@@ -157,6 +178,9 @@ const registrarEntrada = async ({
     cantidad,
     observacion || "Reposición de inventario",
     id_usuario,
+    id_detalle_proveedor,
+    id_lote,
+    id_serie,
   ];
 
   const resultado = await pool.query(consulta, valores);
@@ -178,6 +202,9 @@ const obtenerMovimientosPorUsuario = async (id_usuario) => {
     SELECT
       m.id_movimiento,
       m.id_prestamo,
+      m.id_detalle_proveedor,
+      m.id_lote,
+      m.id_serie,
       m.cantidad,
       m.observacion,
       m.fecha_movimiento,

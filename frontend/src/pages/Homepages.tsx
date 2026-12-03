@@ -98,7 +98,9 @@ function Homepages() {
   };
 
   useEffect(() => {
-    obtenerDatos();
+    queueMicrotask(() => {
+      void obtenerDatos();
+    });
   }, []);
 
   // Registrar entrada de inventario

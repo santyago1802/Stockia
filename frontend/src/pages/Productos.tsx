@@ -21,8 +21,15 @@ interface Material {
   nombre_categoria: string;
   stock_actual: number;
   stock_minimo: number;
+  stock_maximo: number | null;
   controla_vencimiento: boolean;
   controla_serie: boolean;
+  unidad_medida: string;
+  estado_producto: "activo" | "inactivo" | "retirado";
+  ficha_tecnica: string | null;
+  nivel_obsolescencia: "vigente" | "bajo" | "medio" | "alto" | "obsoleto";
+  ubicacion_fisica: string | null;
+  pasillo_seccion: string | null;
 }
 
 interface Categoria {
@@ -68,6 +75,7 @@ interface Serie {
   codigo_producto: string;
   tipo_codigo: string;
   estado: "disponible" | "prestado" | "mantenimiento" | "baja" | string;
+  estado_fisico: "bueno" | "regular" | "danado" | "inservible";
   observaciones: string | null;
   fecha_registro: string;
 }
@@ -210,9 +218,16 @@ function Productos() {
     id_categoria: "",
     id_proveedor: "",
     stock_minimo: 0,
+    stock_maximo: "",
     cantidad: 0,
     controla_vencimiento: false,
     controla_serie: false,
+    unidad_medida: "unidad",
+    estado_producto: "activo" as "activo" | "inactivo" | "retirado",
+    ficha_tecnica: "",
+    nivel_obsolescencia: "vigente" as "vigente" | "bajo" | "medio" | "alto" | "obsoleto",
+    ubicacion_fisica: "",
+    pasillo_seccion: "",
   });
 
   // ==========================================
@@ -521,30 +536,32 @@ function Productos() {
   const registrarMaterial = async () => {
     try {
       const token = localStorage.getItem("token");
-
-      const respuesta = await fetch(
-        `${API_URL}/api/materiales`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            nombre_material: nuevoMaterial.nombre_material,
-            descripcion_material: nuevoMaterial.descripcion_material,
-            id_categoria: Number(nuevoMaterial.id_categoria),
-            id_proveedor: Number(nuevoMaterial.id_proveedor),
-            stock_minimo: nuevoMaterial.stock_minimo,
-            cantidad: nuevoMaterial.cantidad,
-            controla_vencimiento: nuevoMaterial.controla_vencimiento,
-            controla_serie: nuevoMaterial.controla_serie,
-          }),
-        }
-      );
+      const respuesta = await fetch(`${API_URL}/api/materiales`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          nombre_material: nuevoMaterial.nombre_material,
+          descripcion_material: nuevoMaterial.descripcion_material,
+          id_categoria: Number(nuevoMaterial.id_categoria),
+          id_proveedor: Number(nuevoMaterial.id_proveedor),
+          stock_minimo: nuevoMaterial.stock_minimo,
+          stock_maximo: nuevoMaterial.stock_maximo === "" ? null : Number(nuevoMaterial.stock_maximo),
+          cantidad: nuevoMaterial.cantidad,
+          unidad_medida: nuevoMaterial.unidad_medida,
+          controla_vencimiento: nuevoMaterial.controla_vencimiento,
+          controla_serie: nuevoMaterial.controla_serie,
+          estado_producto: nuevoMaterial.estado_producto,
+          ficha_tecnica: nuevoMaterial.ficha_tecnica,
+          nivel_obsolescencia: nuevoMaterial.nivel_obsolescencia,
+          ubicacion_fisica: nuevoMaterial.ubicacion_fisica,
+          pasillo_seccion: nuevoMaterial.pasillo_seccion,
+        }),
+      });
 
       const datos = await respuesta.json();
-
       if (!respuesta.ok) {
         setMensaje(datos.mensaje || "No se pudo registrar el material");
         setTipoMensaje("error");
@@ -554,33 +571,29 @@ function Productos() {
       setMensaje("Material registrado correctamente");
       setTipoMensaje("exito");
       setMostrarRegistro(false);
-
       setNuevoMaterial({
         nombre_material: "",
         descripcion_material: "",
         id_categoria: "",
         id_proveedor: "",
         stock_minimo: 0,
+        stock_maximo: "",
         cantidad: 0,
         controla_vencimiento: false,
         controla_serie: false,
+        unidad_medida: "unidad",
+        estado_producto: "activo",
+        ficha_tecnica: "",
+        nivel_obsolescencia: "vigente",
+        ubicacion_fisica: "",
+        pasillo_seccion: "",
       });
 
-      // Actualizar catálogo
-      const respuestaMateriales = await fetch(
-        `${API_URL}/api/materiales`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
+      const respuestaMateriales = await fetch(`${API_URL}/api/materiales`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       if (respuestaMateriales.ok) {
-        const materialesActualizados =
-          await respuestaMateriales.json();
-
-        setMateriales(materialesActualizados);
+        setMateriales(await respuestaMateriales.json());
       }
     } catch (error) {
       console.error("Error al registrar material:", error);
@@ -589,16 +602,11 @@ function Productos() {
     }
   };
 
-  // ==========================================
-  // 6. EDITAR MATERIAL
-  // ==========================================
-
   const editarMaterial = async () => {
     if (!materialEditando) return;
 
     try {
       const token = localStorage.getItem("token");
-
       const respuesta = await fetch(
         `${API_URL}/api/materiales/${materialEditando.id_material}`,
         {
@@ -611,15 +619,21 @@ function Productos() {
             nombre_material: materialEditando.nombre_material,
             descripcion_material: materialEditando.descripcion_material,
             id_categoria: materialEditando.id_categoria,
+            unidad_medida: materialEditando.unidad_medida,
             stock_minimo: materialEditando.stock_minimo,
+            stock_maximo: materialEditando.stock_maximo == null ? null : Number(materialEditando.stock_maximo),
             controla_vencimiento: materialEditando.controla_vencimiento,
             controla_serie: materialEditando.controla_serie ?? false,
+            estado_producto: materialEditando.estado_producto ?? "activo",
+            ficha_tecnica: materialEditando.ficha_tecnica ?? "",
+            nivel_obsolescencia: materialEditando.nivel_obsolescencia ?? "vigente",
+            ubicacion_fisica: materialEditando.ubicacion_fisica ?? "",
+            pasillo_seccion: materialEditando.pasillo_seccion ?? "",
           }),
         }
       );
 
       const datos = await respuesta.json();
-
       if (!respuesta.ok) {
         setMensaje(datos.mensaje || "No se pudo actualizar el material");
         setTipoMensaje("error");
@@ -630,21 +644,11 @@ function Productos() {
       setTipoMensaje("exito");
       setMaterialEditando(null);
 
-      // Actualizar catálogo
-      const respuestaMateriales = await fetch(
-        `${API_URL}/api/materiales`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
+      const respuestaMateriales = await fetch(`${API_URL}/api/materiales`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       if (respuestaMateriales.ok) {
-        const materialesActualizados =
-          await respuestaMateriales.json();
-
-        setMateriales(materialesActualizados);
+        setMateriales(await respuestaMateriales.json());
       }
     } catch (error) {
       console.error("Error al editar material:", error);
@@ -653,7 +657,6 @@ function Productos() {
     }
   };
 
-  // ==========================================
   // ADMINISTRAR SERIES DESDE EDICIÓN DE MATERIAL
   // ==========================================
 
@@ -763,7 +766,7 @@ function Productos() {
 
   const cambiarDatoSerie = (
     id_serie: number,
-    campo: "numero_serie" | "codigo_producto" | "tipo_codigo",
+    campo: "numero_serie" | "codigo_producto" | "tipo_codigo" | "estado_fisico",
     valor: string
   ) => {
     setSeriesMaterial((actuales) =>
@@ -824,6 +827,52 @@ function Productos() {
     } catch (error) {
       setMensaje(
         error instanceof Error ? error.message : "No se pudo actualizar el identificador"
+      );
+      setTipoMensaje("error");
+    } finally {
+      setGuardandoSerieId(null);
+    }
+  };
+
+  const guardarEstadoFisicoSerie = async (serie: Serie) => {
+    if (!serie.estado_fisico) {
+      setMensaje("Selecciona el estado físico de la herramienta");
+      setTipoMensaje("error");
+      return;
+    }
+
+    try {
+      setGuardandoSerieId(serie.id_serie);
+      const token = localStorage.getItem("token");
+      const respuesta = await fetch(
+        `${API_URL}/api/series/${serie.id_serie}/estado-fisico`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ estado_fisico: serie.estado_fisico }),
+        }
+      );
+
+      const datos = await respuesta.json();
+      if (!respuesta.ok) {
+        throw new Error(datos.mensaje || "No se pudo actualizar el estado físico");
+      }
+
+      setSeriesMaterial((actuales) =>
+        actuales.map((item) =>
+          item.id_serie === serie.id_serie
+            ? { ...item, ...(datos.serie || {}), estado_fisico: datos.serie?.estado_fisico || serie.estado_fisico }
+            : item
+        )
+      );
+      setMensaje("Estado físico actualizado correctamente");
+      setTipoMensaje("exito");
+    } catch (error) {
+      setMensaje(
+        error instanceof Error ? error.message : "No se pudo actualizar el estado físico"
       );
       setTipoMensaje("error");
     } finally {
@@ -1571,6 +1620,82 @@ function Productos() {
               </div>
 
               <div className="editar-material-campo">
+                <label htmlFor="registrar-unidad-medida">Unidad de medida</label>
+                <select
+                  id="registrar-unidad-medida"
+                  value={nuevoMaterial.unidad_medida}
+                  onChange={(event) =>
+                    setNuevoMaterial({
+                      ...nuevoMaterial,
+                      unidad_medida: event.target.value,
+                    })
+                  }
+                >
+                  <option value="unidad">Unidad</option>
+                  <option value="kilogramo">Kilogramo (kg)</option>
+                  <option value="gramo">Gramo (g)</option>
+                  <option value="litro">Litro (L)</option>
+                  <option value="mililitro">Mililitro (mL)</option>
+                  <option value="metro">Metro (m)</option>
+                  <option value="centímetro">Centímetro (cm)</option>
+                  <option value="rollo">Rollo</option>
+                  <option value="caja">Caja</option>
+                  <option value="paquete">Paquete</option>
+                </select>
+              </div>
+
+              {/* Datos complementarios de gestión */}
+              <div className="editar-material-campo">
+                <label htmlFor="registrar-estado-producto">Estado del producto</label>
+                <select id="registrar-estado-producto" value={nuevoMaterial.estado_producto}
+                  onChange={(event) => setNuevoMaterial({ ...nuevoMaterial, estado_producto: event.target.value as typeof nuevoMaterial.estado_producto })}>
+                  <option value="activo">Activo</option>
+                  <option value="inactivo">Inactivo</option>
+                  <option value="retirado">Retirado</option>
+                </select>
+              </div>
+              <div className="editar-material-campo">
+                <label htmlFor="registrar-ficha-tecnica">Ficha técnica</label>
+                <textarea id="registrar-ficha-tecnica" rows={3} maxLength={3000}
+                  value={nuevoMaterial.ficha_tecnica}
+                  onChange={(event) => setNuevoMaterial({ ...nuevoMaterial, ficha_tecnica: event.target.value })}
+                  placeholder="Características o especificaciones técnicas" />
+              </div>
+              <div className="editar-material-campo">
+                <label htmlFor="registrar-obsolescencia">Nivel de obsolescencia</label>
+                <select id="registrar-obsolescencia" value={nuevoMaterial.nivel_obsolescencia}
+                  onChange={(event) => setNuevoMaterial({ ...nuevoMaterial, nivel_obsolescencia: event.target.value as typeof nuevoMaterial.nivel_obsolescencia })}>
+                  <option value="vigente">Vigente</option>
+                  <option value="bajo">Bajo</option>
+                  <option value="medio">Medio</option>
+                  <option value="alto">Alto</option>
+                  <option value="obsoleto">Obsoleto</option>
+                </select>
+              </div>
+              <div className="editar-material-campo">
+                <label htmlFor="registrar-stock-maximo">Stock máximo</label>
+                <input id="registrar-stock-maximo" type="number" min="0" step="0.001"
+                  value={nuevoMaterial.stock_maximo}
+                  onChange={(event) => setNuevoMaterial({ ...nuevoMaterial, stock_maximo: event.target.value })}
+                  placeholder="Opcional" />
+                <small>Máximo de existencias que se desea mantener.</small>
+              </div>
+              <div className="editar-material-campo">
+                <label htmlFor="registrar-ubicacion">Ubicación física</label>
+                <input id="registrar-ubicacion" type="text" maxLength={150}
+                  value={nuevoMaterial.ubicacion_fisica}
+                  onChange={(event) => setNuevoMaterial({ ...nuevoMaterial, ubicacion_fisica: event.target.value })}
+                  placeholder="Ej. Estantería de herramientas" />
+              </div>
+              <div className="editar-material-campo">
+                <label htmlFor="registrar-pasillo">Pasillo o sección</label>
+                <input id="registrar-pasillo" type="text" maxLength={100}
+                  value={nuevoMaterial.pasillo_seccion}
+                  onChange={(event) => setNuevoMaterial({ ...nuevoMaterial, pasillo_seccion: event.target.value })}
+                  placeholder="Ej. Pasillo 2 - Sección B" />
+              </div>
+
+              <div className="editar-material-campo">
                 <label htmlFor="registrar-stock-inicial">
                   Stock inicial
                 </label>
@@ -1753,6 +1878,82 @@ function Productos() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="editar-material-campo">
+                <label htmlFor="editar-unidad-medida">Unidad de medida</label>
+                <select
+                  id="editar-unidad-medida"
+                  value={materialEditando.unidad_medida || "unidad"}
+                  onChange={(event) =>
+                    setMaterialEditando({
+                      ...materialEditando,
+                      unidad_medida: event.target.value,
+                    })
+                  }
+                >
+                  <option value="unidad">Unidad</option>
+                  <option value="kilogramo">Kilogramo (kg)</option>
+                  <option value="gramo">Gramo (g)</option>
+                  <option value="litro">Litro (L)</option>
+                  <option value="mililitro">Mililitro (mL)</option>
+                  <option value="metro">Metro (m)</option>
+                  <option value="centímetro">Centímetro (cm)</option>
+                  <option value="rollo">Rollo</option>
+                  <option value="caja">Caja</option>
+                  <option value="paquete">Paquete</option>
+                </select>
+              </div>
+
+              {/* Datos complementarios de gestión */}
+              <div className="editar-material-campo">
+                <label htmlFor="editar-estado-producto">Estado del producto</label>
+                <select id="editar-estado-producto" value={materialEditando.estado_producto ?? "activo"}
+                  onChange={(event) => setMaterialEditando({ ...materialEditando, estado_producto: event.target.value as Material["estado_producto"] })}>
+                  <option value="activo">Activo</option>
+                  <option value="inactivo">Inactivo</option>
+                  <option value="retirado">Retirado</option>
+                </select>
+              </div>
+              <div className="editar-material-campo">
+                <label htmlFor="editar-ficha-tecnica">Ficha técnica</label>
+                <textarea id="editar-ficha-tecnica" rows={3} maxLength={3000}
+                  value={materialEditando.ficha_tecnica ?? ""}
+                  onChange={(event) => setMaterialEditando({ ...materialEditando, ficha_tecnica: event.target.value })}
+                  placeholder="Características o especificaciones técnicas" />
+              </div>
+              <div className="editar-material-campo">
+                <label htmlFor="editar-obsolescencia">Nivel de obsolescencia</label>
+                <select id="editar-obsolescencia" value={materialEditando.nivel_obsolescencia ?? "vigente"}
+                  onChange={(event) => setMaterialEditando({ ...materialEditando, nivel_obsolescencia: event.target.value as Material["nivel_obsolescencia"] })}>
+                  <option value="vigente">Vigente</option>
+                  <option value="bajo">Bajo</option>
+                  <option value="medio">Medio</option>
+                  <option value="alto">Alto</option>
+                  <option value="obsoleto">Obsoleto</option>
+                </select>
+              </div>
+              <div className="editar-material-campo">
+                <label htmlFor="editar-stock-maximo">Stock máximo</label>
+                <input id="editar-stock-maximo" type="number" min="0" step="0.001"
+                  value={materialEditando.stock_maximo ?? ""}
+                  onChange={(event) => setMaterialEditando({ ...materialEditando, stock_maximo: event.target.value === "" ? null : Number(event.target.value) })}
+                  placeholder="Opcional" />
+                <small>Máximo de existencias que se desea mantener.</small>
+              </div>
+              <div className="editar-material-campo">
+                <label htmlFor="editar-ubicacion">Ubicación física</label>
+                <input id="editar-ubicacion" type="text" maxLength={150}
+                  value={materialEditando.ubicacion_fisica ?? ""}
+                  onChange={(event) => setMaterialEditando({ ...materialEditando, ubicacion_fisica: event.target.value })}
+                  placeholder="Ej. Estantería de herramientas" />
+              </div>
+              <div className="editar-material-campo">
+                <label htmlFor="editar-pasillo">Pasillo o sección</label>
+                <input id="editar-pasillo" type="text" maxLength={100}
+                  value={materialEditando.pasillo_seccion ?? ""}
+                  onChange={(event) => setMaterialEditando({ ...materialEditando, pasillo_seccion: event.target.value })}
+                  placeholder="Ej. Pasillo 2 - Sección B" />
               </div>
 
               <div className="editar-material-campo">
@@ -1986,90 +2187,119 @@ function Productos() {
                     <p className="gestion-series-mensaje">No hay herramientas registradas por número de serie para este material.</p>
                   ) : (
                     <div className="gestion-series-lista">
-                      {seriesMaterial.map((serie, indice) => {
+                      {seriesMaterial.map((serie) => {
                         const bloqueada = serie.estado === "prestado";
                         const guardando = guardandoSerieId === serie.id_serie;
-                        const estadoClase = serie.estado === "disponible" ? "disponible" : serie.estado === "prestado" ? "prestado" : "no-disponible";
+                        const estadoClase =
+                          serie.estado === "disponible"
+                            ? "disponible"
+                            : serie.estado === "prestado"
+                              ? "prestado"
+                              : "no-disponible";
 
                         return (
-                          <article className="gestion-series-item" key={serie.id_serie}>
-                            <div className="gestion-series-item-encabezado">
-                              <div className="gestion-series-item-titulo">
-                                <strong>Herramienta #{indice + 1}</strong>
+                          <details className="gestion-series-desplegable" key={serie.id_serie}>
+                            <summary className="gestion-series-resumen">
+                              <div className="gestion-series-resumen-info">
+                                <strong>{serie.numero_serie || "Serie sin identificar"}</strong>
+                                <span className={`gestion-series-estado ${estadoClase}`}>
+                                  {etiquetaEstadoSerie(serie.estado)}
+                                </span>
                               </div>
-                              <span className={`gestion-series-estado ${estadoClase}`}>
-                                {etiquetaEstadoSerie(serie.estado)}
-                              </span>
-                            </div>
+                              <span className="gestion-series-flecha" aria-hidden="true">⌄</span>
+                            </summary>
 
-                            <div className="gestion-series-campos">
-                              <div className="gestion-series-campo">
-                                <label htmlFor={`serie-numero-${serie.id_serie}`}>Número de serie</label>
-                                <input
-                                  id={`serie-numero-${serie.id_serie}`}
-                                  type="text"
-                                  maxLength={150}
-                                  value={serie.numero_serie}
-                                  disabled={bloqueada || guardando}
-                                  onChange={(event) => cambiarDatoSerie(serie.id_serie, "numero_serie", event.target.value)}
-                                />
-                              </div>
-                              <div className="gestion-series-campo">
-                                <label htmlFor={`serie-codigo-${serie.id_serie}`}>Código QR o de barras</label>
-                                <div className="gestion-series-codigo-fila">
+                            <div className="gestion-series-desplegable-contenido">
+                              <div className="gestion-series-campos">
+                                <div className="gestion-series-campo">
+                                  <label htmlFor={`serie-numero-${serie.id_serie}`}>Número de serie</label>
                                   <input
-                                    id={`serie-codigo-${serie.id_serie}`}
+                                    id={`serie-numero-${serie.id_serie}`}
                                     type="text"
                                     maxLength={150}
-                                    value={serie.codigo_producto}
+                                    value={serie.numero_serie}
                                     disabled={bloqueada || guardando}
-                                    onChange={(event) => cambiarDatoSerie(serie.id_serie, "codigo_producto", event.target.value)}
+                                    onChange={(event) => cambiarDatoSerie(serie.id_serie, "numero_serie", event.target.value)}
                                   />
-                                  <button
-                                    type="button"
-                                    className="gestion-series-btn-escanear"
+                                </div>
+
+                                <div className="gestion-series-campo">
+                                  <label htmlFor={`serie-codigo-${serie.id_serie}`}>Código QR o de barras</label>
+                                  <div className="gestion-series-codigo-fila">
+                                    <input
+                                      id={`serie-codigo-${serie.id_serie}`}
+                                      type="text"
+                                      maxLength={150}
+                                      value={serie.codigo_producto}
+                                      disabled={bloqueada || guardando}
+                                      onChange={(event) => cambiarDatoSerie(serie.id_serie, "codigo_producto", event.target.value)}
+                                    />
+                                    <button
+                                      type="button"
+                                      className="gestion-series-btn-escanear"
+                                      disabled={bloqueada || guardando}
+                                      onClick={() => void iniciarCamaraCodigo("serie", normalizarTipoCodigo(serie.tipo_codigo), serie.id_serie)}
+                                      title="Leer el código con la cámara"
+                                    >
+                                      Escanear {normalizarTipoCodigo(serie.tipo_codigo) === "QR" ? "QR" : "barras"}
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <div className="gestion-series-campo">
+                                  <label htmlFor={`serie-tipo-${serie.id_serie}`}>Tipo de código</label>
+                                  <select
+                                    id={`serie-tipo-${serie.id_serie}`}
+                                    value={normalizarTipoCodigo(serie.tipo_codigo)}
                                     disabled={bloqueada || guardando}
-                                    onClick={() => void iniciarCamaraCodigo(
-                                      "serie",
-                                      normalizarTipoCodigo(serie.tipo_codigo),
-                                      serie.id_serie
-                                    )}
-                                    title="Leer el código con la cámara"
+                                    onChange={(event) => cambiarDatoSerie(serie.id_serie, "tipo_codigo", event.target.value)}
                                   >
-                                    Escanear {normalizarTipoCodigo(serie.tipo_codigo) === "QR" ? "QR" : "barras"}
-                                  </button>
+                                    <option value="QR">Código QR</option>
+                                    <option value="barras">Código de barras</option>
+                                  </select>
+                                </div>
+
+                                <div className="gestion-series-campo">
+                                  <label htmlFor={`serie-fisico-${serie.id_serie}`}>Estado físico</label>
+                                  <select
+                                    id={`serie-fisico-${serie.id_serie}`}
+                                    value={serie.estado_fisico || "bueno"}
+                                    disabled={bloqueada || guardando}
+                                    onChange={(event) => cambiarDatoSerie(serie.id_serie, "estado_fisico", event.target.value)}
+                                  >
+                                    <option value="bueno">Bueno</option>
+                                    <option value="regular">Regular</option>
+                                    <option value="danado">Dañado</option>
+                                    <option value="inservible">Inservible</option>
+                                  </select>
                                 </div>
                               </div>
-                              <div className="gestion-series-campo">
-                                <label htmlFor={`serie-tipo-${serie.id_serie}`}>Tipo de código</label>
-                                <select
-                                  id={`serie-tipo-${serie.id_serie}`}
-                                  value={normalizarTipoCodigo(serie.tipo_codigo)}
-                                  disabled={bloqueada || guardando}
-                                  onChange={(event) => cambiarDatoSerie(serie.id_serie, "tipo_codigo", event.target.value)}
+
+                              <div className="gestion-series-item-pie">
+                                <small className={bloqueada ? "bloqueada" : ""}>
+                                  {bloqueada
+                                    ? "No se puede cambiar el identificador mientras la herramienta esté prestada."
+                                    : `Proveedor: ${serie.nombre_proveedor || "No especificado"} · Estado: ${etiquetaEstadoSerie(serie.estado)}`}
+                                </small>
+                                <button
+                                  type="button"
+                                  className="gestion-series-btn-guardar"
+                                  disabled={bloqueada || guardando || !serie.numero_serie.trim() || !serie.codigo_producto.trim()}
+                                  onClick={() => void guardarIdentificadorSerie(serie)}
                                 >
-                                  <option value="QR">Código QR</option>
-                                  <option value="barras">Código de barras</option>
-                                </select>
+                                  {guardando ? "Guardando..." : "Guardar identificador"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="gestion-series-btn-guardar"
+                                  disabled={bloqueada || guardando}
+                                  onClick={() => void guardarEstadoFisicoSerie(serie)}
+                                >
+                                  {guardando ? "Guardando..." : "Guardar estado físico"}
+                                </button>
                               </div>
                             </div>
-
-                            <div className="gestion-series-item-pie">
-                              <small className={bloqueada ? "bloqueada" : ""}>
-                                {bloqueada
-                                  ? "No se puede cambiar el identificador mientras la herramienta esté prestada."
-                                  : `Proveedor: ${serie.nombre_proveedor || "No especificado"} · Estado: ${etiquetaEstadoSerie(serie.estado)}`}
-                              </small>
-                              <button
-                                type="button"
-                                className="gestion-series-btn-guardar"
-                                disabled={bloqueada || guardando || !serie.numero_serie.trim() || !serie.codigo_producto.trim()}
-                                onClick={() => void guardarIdentificadorSerie(serie)}
-                              >
-                                {guardando ? "Guardando..." : "Guardar cambios"}
-                              </button>
-                            </div>
-                          </article>
+                          </details>
                         );
                       })}
                     </div>
@@ -2448,7 +2678,7 @@ function Productos() {
                   <h3>{materialSeleccionado.nombre_material}</h3>
                   <p>
                     Stock disponible:{" "}
-                    <strong>{materialSeleccionado.stock_actual}</strong>
+                    <strong>{materialSeleccionado.stock_actual} {materialSeleccionado.unidad_medida || "unidad"}</strong>
                   </p>
                 </div>
 
@@ -2648,7 +2878,7 @@ function Productos() {
                       setCantidad(event.target.value === "" ? 0 : Number(event.target.value))
                     }
                   />
-                  <small>{materialSeleccionado.controla_serie ? "Se calcula según las herramientas seleccionadas" : "Ingresa la cantidad de unidades a retirar"}</small>
+                  <small>{materialSeleccionado.controla_serie ? "Se calcula según las herramientas seleccionadas" : `Ingresa la cantidad en ${materialSeleccionado.unidad_medida || "unidad"}(es)`}</small>
                 </div>
               )}
 
@@ -2777,12 +3007,12 @@ function Productos() {
 
                           <p className="card-text">
                             <strong>Stock actual:</strong>{" "}
-                            {material.stock_actual}
+                            {material.stock_actual} {material.unidad_medida || "unidad"}
                           </p>
 
                           <p className="card-text">
                             <strong>Stock mínimo:</strong>{" "}
-                            {material.stock_minimo}
+                            {material.stock_minimo} {material.unidad_medida || "unidad"}
                           </p>
 
                           {material.stock_actual === 0 && (

@@ -1,5 +1,61 @@
-
 const movimientoService = require("../services/movimiento.service");
+
+// ==========================================
+// VALIDAR CANTIDAD DECIMAL
+// ==========================================
+
+const validarCantidadDecimal = (valor) => {
+  if (
+    valor === null ||
+    valor === undefined ||
+    typeof valor === "boolean"
+  ) {
+    return null;
+  }
+
+  const texto = String(valor).trim();
+
+  // Permite números positivos con máximo 3 decimales.
+  if (!/^\d+(?:\.\d{1,3})?$/.test(texto)) {
+    return null;
+  }
+
+  const cantidad = Number(texto);
+
+  if (!Number.isFinite(cantidad) || cantidad <= 0) {
+    return null;
+  }
+
+  // NUMERIC(14,3): máximo 11 dígitos enteros.
+  const parteEntera = texto.split(".")[0].replace(/^0+/, "");
+
+  if (parteEntera.length > 11) {
+    return null;
+  }
+
+  return cantidad;
+};
+
+// ==========================================
+// VALIDAR IDENTIFICADORES
+// ==========================================
+
+const validarId = (valor, opcional = false) => {
+  if (
+    opcional &&
+    (valor === undefined || valor === null || valor === "")
+  ) {
+    return null;
+  }
+
+  const id = Number(valor);
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return undefined;
+  }
+
+  return id;
+};
 
 // ==========================================
 // CONSULTAR MOVIMIENTOS Y RESUMEN
@@ -22,7 +78,11 @@ const obtenerMovimientos = async (req, res) => {
     if (anio !== undefined) {
       const numeroAnio = Number(anio);
 
-      if (!Number.isInteger(numeroAnio) || numeroAnio < 2000 || numeroAnio > 2100) {
+      if (
+        !Number.isInteger(numeroAnio) ||
+        numeroAnio < 2000 ||
+        numeroAnio > 2100
+      ) {
         return res.status(400).json({
           mensaje: "El año no es válido",
         });
@@ -69,20 +129,54 @@ const obtenerMovimientos = async (req, res) => {
 
 const registrarEntrada = async (req, res) => {
   try {
-    const { id_material, cantidad, observacion } = req.body;
+    const {
+      id_material,
+      id_detalle_proveedor,
+      id_lote,
+      id_serie,
+      cantidad,
+      observacion,
+    } = req.body;
 
-    const idMaterial = Number(id_material);
-    const cantidadEntrada = Number(cantidad);
+    const idMaterial = validarId(id_material);
+    const idDetalleProveedor = validarId(id_detalle_proveedor);
+    const idLote = validarId(id_lote, true);
+    const idSerie = validarId(id_serie, true);
+    const cantidadEntrada = validarCantidadDecimal(cantidad);
 
-    if (!Number.isInteger(idMaterial) || idMaterial <= 0) {
+    if (idMaterial === undefined) {
       return res.status(400).json({
         mensaje: "Debes seleccionar un material válido",
       });
     }
 
-    if (!Number.isInteger(cantidadEntrada) || cantidadEntrada <= 0) {
+    if (idDetalleProveedor === undefined || idDetalleProveedor === null) {
       return res.status(400).json({
-        mensaje: "La cantidad debe ser un número entero mayor que cero",
+        mensaje: "Debes seleccionar el detalle de proveedor del material",
+      });
+    }
+
+    if (idLote === undefined) {
+      return res.status(400).json({
+        mensaje: "El lote seleccionado no es válido",
+      });
+    }
+
+    if (idSerie === undefined) {
+      return res.status(400).json({
+        mensaje: "La serie seleccionada no es válida",
+      });
+    }
+
+    if (idLote !== null && idSerie !== null) {
+      return res.status(400).json({
+        mensaje: "No puedes registrar un movimiento con lote y serie al mismo tiempo",
+      });
+    }
+
+    if (cantidadEntrada === null) {
+      return res.status(400).json({
+        mensaje: "La cantidad debe ser mayor que cero y tener máximo 3 decimales",
       });
     }
 
@@ -95,9 +189,9 @@ const registrarEntrada = async (req, res) => {
       });
     }
 
-    const idUsuario = Number(req.usuario.id_usuario);
+    const idUsuario = validarId(req.usuario?.id_usuario);
 
-    if (!Number.isInteger(idUsuario) || idUsuario <= 0) {
+    if (idUsuario === undefined || idUsuario === null) {
       return res.status(401).json({
         mensaje: "No se pudo identificar al usuario de la sesión",
       });
@@ -105,6 +199,9 @@ const registrarEntrada = async (req, res) => {
 
     const movimiento = await movimientoService.registrarEntrada({
       id_material: idMaterial,
+      id_detalle_proveedor: idDetalleProveedor,
+      id_lote: idLote,
+      id_serie: idSerie,
       cantidad: cantidadEntrada,
       observacion: observacion?.trim() || "Reposición de inventario",
       id_usuario: idUsuario,
@@ -119,7 +216,20 @@ const registrarEntrada = async (req, res) => {
 
     if (error.code === "23503") {
       return res.status(400).json({
-        mensaje: "El material o el usuario seleccionado no existe",
+        mensaje: "El material, proveedor, lote, serie o usuario seleccionado no existe o no corresponde",
+      });
+    }
+
+    // Errores de validación lanzados por los triggers de PostgreSQL.
+    if (error.code === "P0001") {
+      return res.status(400).json({
+        mensaje: error.message || "La entrada no cumple las reglas del inventario",
+      });
+    }
+
+    if (error.code === "23514") {
+      return res.status(400).json({
+        mensaje: "La entrada no cumple las restricciones del inventario",
       });
     }
 
@@ -135,16 +245,16 @@ const registrarEntrada = async (req, res) => {
 
 const obtenerMovimientosPorUsuario = async (req, res) => {
   try {
-    const id_usuario = Number(req.usuario.id_usuario);
+    const idUsuario = validarId(req.usuario?.id_usuario);
 
-    if (!Number.isInteger(id_usuario) || id_usuario <= 0) {
+    if (idUsuario === undefined || idUsuario === null) {
       return res.status(401).json({
         mensaje: "No se pudo identificar al usuario de la sesión",
       });
     }
 
     const movimientos =
-      await movimientoService.obtenerMovimientosPorUsuario(id_usuario);
+      await movimientoService.obtenerMovimientosPorUsuario(idUsuario);
 
     return res.json({
       mensaje: "Movimientos recientes consultados correctamente",

@@ -105,7 +105,9 @@ function Devoluciones() {
   };
 
   useEffect(() => {
-    obtenerPrestamos();
+    queueMicrotask(() => {
+      void obtenerPrestamos();
+    });
   }, []);
 
   // ==========================================

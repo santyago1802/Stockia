@@ -85,7 +85,9 @@ function Users() {
   };
 
   useEffect(() => {
-    obtenerUsuarios();
+    queueMicrotask(() => {
+      void obtenerUsuarios();
+    });
   }, []);
 
   // Manejar cambios del formulario

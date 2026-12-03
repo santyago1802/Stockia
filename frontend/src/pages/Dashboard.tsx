@@ -72,7 +72,9 @@ function Dashboard() {
   };
 
   useEffect(() => {
-    obtenerPrestamos();
+    queueMicrotask(() => {
+      void obtenerPrestamos();
+    });
   }, []);
 
   // Devolver préstamo

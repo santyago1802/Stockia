@@ -1,4 +1,115 @@
+
 const pool = require("../db/pool");
+
+// ==========================================
+// VALIDACIONES Y NORMALIZACIÓN
+// ==========================================
+
+const ESTADOS_PRODUCTO = ["activo", "inactivo", "retirado"];
+
+const NIVELES_OBSOLESCENCIA = [
+  "vigente",
+  "bajo",
+  "medio",
+  "alto",
+  "obsoleto",
+];
+
+const normalizarTextoOpcional = (valor) => {
+  if (valor === undefined || valor === null) {
+    return null;
+  }
+
+  const texto = String(valor).trim();
+  return texto === "" ? null : texto;
+};
+
+const validarValorLista = (valor, lista, nombreCampo) => {
+  if (valor === undefined || valor === null || valor === "") {
+    return null;
+  }
+
+  const valorNormalizado = String(valor).trim().toLowerCase();
+
+  if (!lista.includes(valorNormalizado)) {
+    const error = new Error(
+      `El valor de ${nombreCampo} no es válido.`
+    );
+
+    error.status = 400;
+    throw error;
+  }
+
+  return valorNormalizado;
+};
+
+const validarStockMaximo = (valor) => {
+  if (
+    valor === undefined ||
+    valor === null ||
+    valor === ""
+  ) {
+    return null;
+  }
+
+  const numero = Number(valor);
+
+  if (!Number.isFinite(numero) || numero < 0) {
+    const error = new Error(
+      "El stock máximo debe ser un número mayor o igual a cero."
+    );
+
+    error.status = 400;
+    throw error;
+  }
+
+  if (Number(numero.toFixed(3)) !== numero) {
+    const error = new Error(
+      "El stock máximo solo permite hasta 3 decimales."
+    );
+
+    error.status = 400;
+    throw error;
+  }
+
+  return numero;
+};
+
+const validarGestionMaterial = (gestion = {}) => {
+  const datos = gestion && typeof gestion === "object"
+    ? gestion
+    : {};
+
+  return {
+    estado_producto: validarValorLista(
+      datos.estado_producto,
+      ESTADOS_PRODUCTO,
+      "estado del producto"
+    ),
+
+    ficha_tecnica: normalizarTextoOpcional(
+      datos.ficha_tecnica
+    ),
+
+    nivel_obsolescencia: validarValorLista(
+      datos.nivel_obsolescencia,
+      NIVELES_OBSOLESCENCIA,
+      "nivel de obsolescencia"
+    ),
+
+    stock_maximo: validarStockMaximo(
+      datos.stock_maximo
+    ),
+
+    ubicacion_fisica: normalizarTextoOpcional(
+      datos.ubicacion_fisica
+    ),
+
+    pasillo_seccion: normalizarTextoOpcional(
+      datos.pasillo_seccion
+    ),
+  };
+};
 
 // ==========================================
 // CONSULTAR MATERIALES E INVENTARIO
@@ -13,14 +124,28 @@ const obtenerMateriales = async () => {
       m.id_categoria,
       m.controla_vencimiento,
       m.controla_serie,
+      m.unidad_medida,
+
+      m.estado_producto,
+      m.ficha_tecnica,
+      m.nivel_obsolescencia,
+      m.stock_maximo,
+      m.ubicacion_fisica,
+      m.pasillo_seccion,
+
       c.nombre_categoria,
+
       COALESCE(SUM(dp.cantidad), 0) AS stock_actual,
       COALESCE(MAX(dp.stock_minimo), 0) AS stock_minimo
+
     FROM material m
+
     INNER JOIN categoria c
       ON m.id_categoria = c.id_categoria
+
     LEFT JOIN detalle_proveedor dp
       ON m.id_material = dp.id_material
+
     GROUP BY
       m.id_material,
       m.nombre_material,
@@ -28,7 +153,17 @@ const obtenerMateriales = async () => {
       m.id_categoria,
       m.controla_vencimiento,
       m.controla_serie,
+      m.unidad_medida,
+
+      m.estado_producto,
+      m.ficha_tecnica,
+      m.nivel_obsolescencia,
+      m.stock_maximo,
+      m.ubicacion_fisica,
+      m.pasillo_seccion,
+
       c.nombre_categoria
+
     ORDER BY
       c.nombre_categoria,
       m.nombre_material
@@ -49,26 +184,51 @@ const crearMaterial = async (
   stock_minimo,
   cantidad,
   controla_vencimiento = false,
-  controla_serie = false
+  controla_serie = false,
+  unidad_medida,
+  gestion = {}
 ) => {
   const cliente = await pool.connect();
 
   try {
     await cliente.query("BEGIN");
 
-    const nombreNormalizado = String(nombre_material).trim();
+    const nombreNormalizado = String(
+      nombre_material
+    ).trim();
 
-    if (!nombreNormalizado) {
-      const error = new Error("El nombre del material es obligatorio.");
+    const unidadNormalizada =
+      unidad_medida === undefined ||
+      unidad_medida === null ||
+      String(unidad_medida).trim() === ""
+        ? null
+        : String(unidad_medida).trim();
+
+    if (
+      unidadNormalizada &&
+      unidadNormalizada.length > 30
+    ) {
+      const error = new Error(
+        "La unidad de medida no puede superar 30 caracteres."
+      );
+
       error.status = 400;
       throw error;
     }
 
-    // ==========================================
-    // VALIDAR CONTROLES
-    // ==========================================
+    if (!nombreNormalizado) {
+      const error = new Error(
+        "El nombre del material es obligatorio."
+      );
 
-    if (controla_vencimiento && controla_serie) {
+      error.status = 400;
+      throw error;
+    }
+
+    if (
+      controla_vencimiento &&
+      controla_serie
+    ) {
       const error = new Error(
         "Un material no puede tener simultáneamente control de vencimiento y control por número de serie."
       );
@@ -77,19 +237,19 @@ const crearMaterial = async (
       throw error;
     }
 
+    const gestionValidada =
+      validarGestionMaterial(gestion);
+
     // ==========================================
     // EVITAR REGISTROS DUPLICADOS SIMULTÁNEOS
     // ==========================================
-
-    // Bloquea temporalmente los registros del mismo nombre.
-    // Evita que dos solicitudes simultáneas creen el mismo material.
 
     const claveMaterial =
       nombreNormalizado.toLocaleLowerCase("es");
 
     await cliente.query(
       `
-      SELECT pg_advisory_xact_lock(hashtext($1))
+        SELECT pg_advisory_xact_lock(hashtext($1))
       `,
       [claveMaterial]
     );
@@ -100,15 +260,17 @@ const crearMaterial = async (
 
     const materialExistente = await cliente.query(
       `
-      SELECT
-        id_material,
-        id_categoria,
-        controla_vencimiento,
-        controla_serie
-      FROM material
-      WHERE LOWER(TRIM(nombre_material)) = LOWER(TRIM($1))
-      LIMIT 1
-      FOR UPDATE
+        SELECT
+          id_material,
+          id_categoria,
+          controla_vencimiento,
+          controla_serie,
+          unidad_medida
+        FROM material
+        WHERE LOWER(TRIM(nombre_material)) =
+              LOWER(TRIM($1))
+        LIMIT 1
+        FOR UPDATE
       `,
       [nombreNormalizado]
     );
@@ -121,10 +283,8 @@ const crearMaterial = async (
       // MATERIAL EXISTENTE
       // ==========================================
 
-      const material = materialExistente.rows[0];
-
-      // No crear otro material si pertenece
-      // a una categoría diferente.
+      const material =
+        materialExistente.rows[0];
 
       if (
         Number(material.id_categoria) !==
@@ -138,8 +298,9 @@ const crearMaterial = async (
         throw error;
       }
 
-      // Verificar que los controles coincidan
-      // con la configuración del material existente.
+      // ==========================================
+      // VALIDAR CONTROLES EXISTENTES
+      // ==========================================
 
       if (
         material.controla_vencimiento !==
@@ -155,8 +316,29 @@ const crearMaterial = async (
         throw error;
       }
 
-      id_material = material.id_material;
+      // ==========================================
+      // VALIDAR UNIDAD DE MEDIDA
+      // ==========================================
 
+      if (
+        unidadNormalizada &&
+        material.unidad_medida &&
+        material.unidad_medida !==
+          unidadNormalizada
+      ) {
+        const error = new Error(
+          `El material existente se maneja en "${material.unidad_medida}". No puedes registrar esta entrada en "${unidadNormalizada}". Edita primero la unidad del material si corresponde.`
+        );
+
+        error.status = 409;
+        throw error;
+      }
+
+      // Reutilizar el ID del material existente.
+      // No modificar sus características de catálogo
+      // al registrar una nueva entrada de inventario.
+
+      id_material = material.id_material;
     } else {
       // ==========================================
       // MATERIAL NUEVO
@@ -164,15 +346,26 @@ const crearMaterial = async (
 
       const resultadoMaterial = await cliente.query(
         `
-        INSERT INTO material (
-          nombre_material,
-          descripcion_material,
-          id_categoria,
-          controla_vencimiento,
-          controla_serie
-        )
-        VALUES ($1, $2, $3, $4, $5)
-        RETURNING id_material
+          INSERT INTO material (
+            nombre_material,
+            descripcion_material,
+            id_categoria,
+            controla_vencimiento,
+            controla_serie,
+            unidad_medida,
+
+            estado_producto,
+            ficha_tecnica,
+            nivel_obsolescencia,
+            stock_maximo,
+            ubicacion_fisica,
+            pasillo_seccion
+          )
+          VALUES (
+            $1, $2, $3, $4, $5, $6,
+            $7, $8, $9, $10, $11, $12
+          )
+          RETURNING id_material
         `,
         [
           nombreNormalizado,
@@ -180,6 +373,21 @@ const crearMaterial = async (
           id_categoria,
           controla_vencimiento,
           controla_serie,
+          unidadNormalizada || "unidad",
+
+          gestionValidada.estado_producto ||
+            "activo",
+
+          gestionValidada.ficha_tecnica,
+
+          gestionValidada.nivel_obsolescencia ||
+            "vigente",
+
+          gestionValidada.stock_maximo,
+
+          gestionValidada.ubicacion_fisica,
+
+          gestionValidada.pasillo_seccion,
         ]
       );
 
@@ -193,27 +401,31 @@ const crearMaterial = async (
     // REGISTRAR ENTRADA DE INVENTARIO
     // ==========================================
 
-    // Si ya existe la relación material-proveedor,
-    // suma la cantidad a su stock actual.
-    //
-    // Si el proveedor es nuevo para el material,
-    // crea una nueva relación.
-
     const resultadoDetalle = await cliente.query(
       `
-      INSERT INTO detalle_proveedor (
-        id_material,
-        id_proveedor,
-        stock_minimo,
-        cantidad
-      )
-      VALUES ($1, $2, $3, $4)
-      ON CONFLICT (id_material, id_proveedor)
-      DO UPDATE SET
-        cantidad =
-          detalle_proveedor.cantidad + EXCLUDED.cantidad,
-        stock_minimo = EXCLUDED.stock_minimo
-      RETURNING id_detalle_proveedor, cantidad
+        INSERT INTO detalle_proveedor (
+          id_material,
+          id_proveedor,
+          stock_minimo,
+          cantidad
+        )
+        VALUES ($1, $2, $3, $4)
+
+        ON CONFLICT (
+          id_material,
+          id_proveedor
+        )
+        DO UPDATE SET
+          cantidad =
+            detalle_proveedor.cantidad +
+            EXCLUDED.cantidad,
+
+          stock_minimo =
+            EXCLUDED.stock_minimo
+
+        RETURNING
+          id_detalle_proveedor,
+          cantidad
       `,
       [
         id_material,
@@ -227,21 +439,24 @@ const crearMaterial = async (
 
     return {
       id_material,
+
       id_detalle_proveedor:
-        resultadoDetalle.rows[0].id_detalle_proveedor,
+        resultadoDetalle.rows[0]
+          .id_detalle_proveedor,
+
       material_creado: materialCreado,
+
       stock_proveedor_actualizado:
         resultadoDetalle.rows[0].cantidad,
     };
-
   } catch (error) {
     await cliente.query("ROLLBACK");
     throw error;
-
   } finally {
     cliente.release();
   }
 };
+
 // ==========================================
 // EDITAR MATERIAL
 // ==========================================
@@ -253,7 +468,9 @@ const actualizarMaterial = async (
   id_categoria,
   stock_minimo,
   controla_vencimiento,
-  controla_serie
+  controla_serie,
+  unidad_medida,
+  gestion = {}
 ) => {
   const cliente = await pool.connect();
 
@@ -262,38 +479,74 @@ const actualizarMaterial = async (
 
     const materialActual = await cliente.query(
       `
-      SELECT
-        id_material,
-        controla_vencimiento,
-        controla_serie
-      FROM material
-      WHERE id_material = $1
-      FOR UPDATE
+        SELECT
+          id_material,
+          controla_vencimiento,
+          controla_serie,
+          unidad_medida,
+
+          estado_producto,
+          ficha_tecnica,
+          nivel_obsolescencia,
+          stock_maximo,
+          ubicacion_fisica,
+          pasillo_seccion
+
+        FROM material
+        WHERE id_material = $1
+        FOR UPDATE
       `,
       [id]
     );
 
     if (materialActual.rows.length === 0) {
-      const error = new Error("Material no encontrado");
+      const error = new Error(
+        "Material no encontrado"
+      );
+
       error.status = 404;
       throw error;
     }
 
-    const controlaVencimientoActual =
-      materialActual.rows[0].controla_vencimiento;
+    const material =
+      materialActual.rows[0];
 
-    const controlaSerieActual =
-      materialActual.rows[0].controla_serie;
+    // ==========================================
+    // CONSERVAR UNIDAD ACTUAL SI NO SE ENVÍA
+    // ==========================================
+
+    const unidadMedidaActual =
+      material.unidad_medida || "unidad";
+
+    const unidadMedidaFinal =
+      unidad_medida === undefined ||
+      unidad_medida === null ||
+      String(unidad_medida).trim() === ""
+        ? unidadMedidaActual
+        : String(unidad_medida).trim();
+
+    if (unidadMedidaFinal.length > 30) {
+      const error = new Error(
+        "La unidad de medida no puede superar 30 caracteres."
+      );
+
+      error.status = 400;
+      throw error;
+    }
+
+    // ==========================================
+    // CONSERVAR CONTROLES ACTUALES
+    // ==========================================
 
     const controlaVencimientoFinal =
       typeof controla_vencimiento === "boolean"
         ? controla_vencimiento
-        : controlaVencimientoActual;
+        : material.controla_vencimiento;
 
     const controlaSerieFinal =
       typeof controla_serie === "boolean"
         ? controla_serie
-        : controlaSerieActual;
+        : material.controla_serie;
 
     if (
       controlaVencimientoFinal &&
@@ -312,17 +565,17 @@ const actualizarMaterial = async (
     // ==========================================
 
     if (
-      controlaVencimientoActual === true &&
+      material.controla_vencimiento === true &&
       controlaVencimientoFinal === false
     ) {
       const lotes = await cliente.query(
         `
-        SELECT COUNT(*)::INTEGER AS total
-        FROM lote_material l
-        INNER JOIN detalle_proveedor dp
-          ON l.id_detalle_proveedor =
-             dp.id_detalle_proveedor
-        WHERE dp.id_material = $1
+          SELECT COUNT(*)::INTEGER AS total
+          FROM lote_material l
+          INNER JOIN detalle_proveedor dp
+            ON l.id_detalle_proveedor =
+               dp.id_detalle_proveedor
+          WHERE dp.id_material = $1
         `,
         [id]
       );
@@ -342,14 +595,14 @@ const actualizarMaterial = async (
     // ==========================================
 
     if (
-      controlaSerieActual === true &&
+      material.controla_serie === true &&
       controlaSerieFinal === false
     ) {
       const series = await cliente.query(
         `
-        SELECT COUNT(*)::INTEGER AS total
-        FROM serie_material
-        WHERE id_material = $1
+          SELECT COUNT(*)::INTEGER AS total
+          FROM serie_material
+          WHERE id_material = $1
         `,
         [id]
       );
@@ -365,19 +618,65 @@ const actualizarMaterial = async (
     }
 
     // ==========================================
+    // CONSERVAR Y VALIDAR GESTIÓN DE MATERIAL
+    // ==========================================
+
+    const gestionValidada =
+      validarGestionMaterial(gestion);
+
+    const estadoProductoFinal =
+      gestionValidada.estado_producto ??
+      material.estado_producto ??
+      "activo";
+
+    const fichaTecnicaFinal =
+      gestionValidada.ficha_tecnica !== null
+        ? gestionValidada.ficha_tecnica
+        : material.ficha_tecnica;
+
+    const nivelObsolescenciaFinal =
+      gestionValidada.nivel_obsolescencia ??
+      material.nivel_obsolescencia ??
+      "vigente";
+
+    const stockMaximoFinal =
+      gestionValidada.stock_maximo !== null
+        ? gestionValidada.stock_maximo
+        : material.stock_maximo;
+
+    const ubicacionFisicaFinal =
+      gestionValidada.ubicacion_fisica !== null
+        ? gestionValidada.ubicacion_fisica
+        : material.ubicacion_fisica;
+
+    const pasilloSeccionFinal =
+      gestionValidada.pasillo_seccion !== null
+        ? gestionValidada.pasillo_seccion
+        : material.pasillo_seccion;
+
+    // ==========================================
     // ACTUALIZAR MATERIAL
     // ==========================================
 
     await cliente.query(
       `
-      UPDATE material
-      SET
-        nombre_material = $1,
-        descripcion_material = $2,
-        id_categoria = $3,
-        controla_vencimiento = $4,
-        controla_serie = $5
-      WHERE id_material = $6
+        UPDATE material
+        SET
+          nombre_material = $1,
+          descripcion_material = $2,
+          id_categoria = $3,
+          controla_vencimiento = $4,
+          controla_serie = $5,
+          unidad_medida = $6,
+
+          estado_producto = $7,
+          ficha_tecnica = $8,
+          nivel_obsolescencia = $9,
+          stock_maximo = $10,
+          ubicacion_fisica = $11,
+          pasillo_seccion = $12
+
+        WHERE id_material = $13
       `,
       [
         nombre_material,
@@ -385,6 +684,15 @@ const actualizarMaterial = async (
         id_categoria,
         controlaVencimientoFinal,
         controlaSerieFinal,
+        unidadMedidaFinal,
+
+        estadoProductoFinal,
+        fichaTecnicaFinal,
+        nivelObsolescenciaFinal,
+        stockMaximoFinal,
+        ubicacionFisicaFinal,
+        pasilloSeccionFinal,
+
         id,
       ]
     );
@@ -395,9 +703,9 @@ const actualizarMaterial = async (
 
     await cliente.query(
       `
-      UPDATE detalle_proveedor
-      SET stock_minimo = $1
-      WHERE id_material = $2
+        UPDATE detalle_proveedor
+        SET stock_minimo = $1
+        WHERE id_material = $2
       `,
       [
         stock_minimo,
@@ -409,19 +717,42 @@ const actualizarMaterial = async (
 
     return {
       id_material: Number(id),
+
       controla_vencimiento:
         controlaVencimientoFinal,
-      controla_serie: controlaSerieFinal,
-    };
 
+      controla_serie:
+        controlaSerieFinal,
+
+      unidad_medida:
+        unidadMedidaFinal,
+
+      estado_producto:
+        estadoProductoFinal,
+
+      ficha_tecnica:
+        fichaTecnicaFinal,
+
+      nivel_obsolescencia:
+        nivelObsolescenciaFinal,
+
+      stock_maximo:
+        stockMaximoFinal,
+
+      ubicacion_fisica:
+        ubicacionFisicaFinal,
+
+      pasillo_seccion:
+        pasilloSeccionFinal,
+    };
   } catch (error) {
     await cliente.query("ROLLBACK");
     throw error;
-
   } finally {
     cliente.release();
   }
 };
+
 // ==========================================
 // CONSULTAR PROVEEDORES POR MATERIAL
 // ==========================================
@@ -431,26 +762,31 @@ const obtenerProveedoresPorMaterial = async (
 ) => {
   const resultado = await pool.query(
     `
-    SELECT
-      dp.id_detalle_proveedor,
-      dp.id_material,
-      m.nombre_material,
-      dp.id_proveedor,
-      p.nombre_proveedor,
-      dp.cantidad AS stock_general
-    FROM detalle_proveedor dp
-    INNER JOIN material m
-      ON dp.id_material = m.id_material
-    INNER JOIN proveedor p
-      ON dp.id_proveedor = p.id_proveedor
-    WHERE
-      dp.id_material = $1
-      AND (
-        m.controla_vencimiento = TRUE
-        OR m.controla_serie = TRUE
-      )
-    ORDER BY
-      p.nombre_proveedor
+      SELECT
+        dp.id_detalle_proveedor,
+        dp.id_material,
+        m.nombre_material,
+        dp.id_proveedor,
+        p.nombre_proveedor,
+        dp.cantidad AS stock_general
+
+      FROM detalle_proveedor dp
+
+      INNER JOIN material m
+        ON dp.id_material = m.id_material
+
+      INNER JOIN proveedor p
+        ON dp.id_proveedor = p.id_proveedor
+
+      WHERE
+        dp.id_material = $1
+        AND (
+          m.controla_vencimiento = TRUE
+          OR m.controla_serie = TRUE
+        )
+
+      ORDER BY
+        p.nombre_proveedor
     `,
     [id_material]
   );

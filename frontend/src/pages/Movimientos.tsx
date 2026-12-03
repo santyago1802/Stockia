@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import { exportarAExcel } from "../utils/exportacion_excel";
@@ -52,7 +52,7 @@ function Movimientos() {
   const [error, setError] = useState("");
 
   // Consultar movimientos según los filtros
-  const obtenerMovimientos = async () => {
+  const obtenerMovimientos = useCallback(async () => {
     try {
       setCargando(true);
       setError("");
@@ -118,12 +118,14 @@ function Movimientos() {
     } finally {
       setCargando(false);
     }
-  };
+  }, [mes, anio, tipo]);
 
   // Consultar nuevamente cuando cambien los filtros
   useEffect(() => {
-    obtenerMovimientos();
-  }, [mes, anio, tipo]);
+    queueMicrotask(() => {
+      void obtenerMovimientos();
+    });
+  }, [obtenerMovimientos]);
 
   // Limpiar filtros
   const limpiarFiltros = () => {

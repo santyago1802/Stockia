@@ -2,7 +2,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Login from "../pages/Login";
-import NuevaContraseña from "../pages/NuevaContraseña";
+import NuevaContraseña from "../pages/nuevaContrasena";
 import Devoluciones from "../pages/Devoluciones";
 import Usuarios from "../pages/Usuarios";
 import Productos from "../pages/Productos";
