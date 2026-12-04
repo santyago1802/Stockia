@@ -3,7 +3,7 @@ import Card from "../components/ui/Card";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import { exportarAExcel } from "../utils/exportacion_excel";
-import "../styles/catalogo.css";
+import "../styles/productos.css";
 import "../styles/formularios.css";
 import "../styles/modales.css";
 import "../styles/lotes.css";
@@ -26,11 +26,37 @@ interface Material {
   controla_serie: boolean;
   unidad_medida: string;
   estado_producto: "activo" | "inactivo" | "retirado";
+  tipo_material: "consumible" | "retornable" | null;
   ficha_tecnica: string | null;
   nivel_obsolescencia: "vigente" | "bajo" | "medio" | "alto" | "obsoleto";
   ubicacion_fisica: string | null;
   pasillo_seccion: string | null;
 }
+
+const normalizarMateriales = (datos: unknown): Material[] => {
+  if (!Array.isArray(datos)) return [];
+
+  return datos.map((material) => ({
+    ...material,
+    stock_actual: Number(material.stock_actual ?? 0),
+    stock_minimo: Number(material.stock_minimo ?? 0),
+    stock_maximo:
+      material.stock_maximo === null || material.stock_maximo === undefined
+        ? null
+        : Number(material.stock_maximo),
+  }));
+};
+
+const formatearCantidad = (valor: number | string | null | undefined): string => {
+  const numero = Number(valor ?? 0);
+
+  if (!Number.isFinite(numero)) return "0";
+
+  return new Intl.NumberFormat("es-CO", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
+  }).format(numero);
+};
 
 interface Categoria {
   id_categoria: number;
@@ -174,6 +200,7 @@ function Productos() {
     useState<ProveedorMaterial[]>([]);
   const [cargandoLotes, setCargandoLotes] = useState(false);
   const [guardandoLote, setGuardandoLote] = useState(false);
+  const [entradaInicialLote, setEntradaInicialLote] = useState(false);
   const [nuevoLote, setNuevoLote] = useState({
     id_detalle_proveedor: "",
     codigo_producto: "",
@@ -210,6 +237,16 @@ function Productos() {
   // Categorías y proveedores
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [proveedores, setProveedores] = useState<Proveedor[]>([]);
+
+  // Salida directa de consumibles
+  const [mostrarSalidaConsumible, setMostrarSalidaConsumible] = useState(false);
+  const [materialSalida, setMaterialSalida] = useState<Material | null>(null);
+  const [proveedoresSalida, setProveedoresSalida] = useState<ProveedorMaterial[]>([]);
+  const [detalleProveedorSalida, setDetalleProveedorSalida] = useState("");
+  const [cantidadSalida, setCantidadSalida] = useState("1");
+  const [observacionSalida, setObservacionSalida] = useState("");
+  const [cargandoProveedoresSalida, setCargandoProveedoresSalida] = useState(false);
+  const [guardandoSalida, setGuardandoSalida] = useState(false);
 
   // Formulario de nuevo material
   const [nuevoMaterial, setNuevoMaterial] = useState({
@@ -253,7 +290,7 @@ function Productos() {
         }
 
         const datos = await respuesta.json();
-        setMateriales(datos);
+        setMateriales(normalizarMateriales(datos));
       } catch (error) {
         console.error("Error al obtener materiales:", error);
       } finally {
@@ -520,12 +557,137 @@ function Productos() {
 
       if (respuestaMateriales.ok) {
         const nuevosDatos = await respuestaMateriales.json();
-        setMateriales(nuevosDatos);
+        setMateriales(normalizarMateriales(nuevosDatos));
       }
     } catch (error) {
       console.error("Error al solicitar material:", error);
       setMensaje("No se pudo registrar el préstamo");
       setTipoMensaje("error");
+    }
+  };
+
+  // ==========================================
+  // SALIDA DIRECTA DE CONSUMIBLES
+  // ==========================================
+
+  const abrirSalidaConsumible = async () => {
+    setMaterialSalida(null);
+    setProveedoresSalida([]);
+    setDetalleProveedorSalida("");
+    setCantidadSalida("1");
+    setObservacionSalida("");
+    setMostrarSalidaConsumible(true);
+  };
+
+  const seleccionarMaterialSalida = async (idMaterial: string) => {
+    const material = materiales.find(
+      (item) => item.id_material === Number(idMaterial)
+    ) || null;
+
+    setMaterialSalida(material);
+    setProveedoresSalida([]);
+    setDetalleProveedorSalida("");
+
+    if (!material) return;
+
+    try {
+      setCargandoProveedoresSalida(true);
+      const token = localStorage.getItem("token");
+      const respuesta = await fetch(
+        `${API_URL}/api/materiales/${material.id_material}/proveedores`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const datos = await respuesta.json();
+      if (!respuesta.ok) {
+        throw new Error(datos.mensaje || "No se pudieron consultar los proveedores");
+      }
+      const lista: ProveedorMaterial[] = Array.isArray(datos)
+        ? datos
+        : Array.isArray(datos.proveedores) ? datos.proveedores : [];
+      setProveedoresSalida(lista);
+      if (lista.length === 1) {
+        setDetalleProveedorSalida(String(lista[0].id_detalle_proveedor));
+      }
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : "Error al cargar proveedores");
+      setTipoMensaje("error");
+    } finally {
+      setCargandoProveedoresSalida(false);
+    }
+  };
+
+  const registrarSalidaConsumible = async () => {
+    if (!materialSalida) {
+      setMensaje("Selecciona un material consumible.");
+      setTipoMensaje("error");
+      return;
+    }
+
+    const cantidadNumerica = Number(cantidadSalida);
+    if (!/^\d+(?:\.\d{1,3})?$/.test(cantidadSalida.trim()) ||
+        !Number.isFinite(cantidadNumerica) || cantidadNumerica <= 0) {
+      setMensaje("La cantidad debe ser mayor que cero y tener máximo 3 decimales.");
+      setTipoMensaje("error");
+      return;
+    }
+
+    if (!detalleProveedorSalida) {
+      setMensaje("Selecciona el proveedor del inventario.");
+      setTipoMensaje("error");
+      return;
+    }
+
+    const proveedor = proveedoresSalida.find(
+      (item) => item.id_detalle_proveedor === Number(detalleProveedorSalida)
+    );
+    if (!proveedor || cantidadNumerica > Number(proveedor.stock_general)) {
+      setMensaje("La cantidad supera las existencias disponibles del proveedor.");
+      setTipoMensaje("error");
+      return;
+    }
+
+    if (!observacionSalida.trim()) {
+      setMensaje("Describe el motivo o destino del consumo.");
+      setTipoMensaje("error");
+      return;
+    }
+
+    try {
+      setGuardandoSalida(true);
+      const token = localStorage.getItem("token");
+      const respuesta = await fetch(`${API_URL}/api/movimientos/salida-consumible`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          id_material: materialSalida.id_material,
+          id_detalle_proveedor: Number(detalleProveedorSalida),
+          cantidad: cantidadNumerica,
+          observacion: observacionSalida.trim(),
+        }),
+      });
+      const datos = await respuesta.json();
+      if (!respuesta.ok) {
+        throw new Error(datos.mensaje || "No se pudo registrar la salida");
+      }
+
+      const respuestaMateriales = await fetch(`${API_URL}/api/materiales`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (respuestaMateriales.ok) {
+        setMateriales(normalizarMateriales(await respuestaMateriales.json()));
+      }
+
+      setMostrarSalidaConsumible(false);
+      setMensaje("Salida de consumible registrada correctamente.");
+      setTipoMensaje("exito");
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : "No se pudo registrar la salida");
+      setTipoMensaje("error");
+    } finally {
+      setGuardandoSalida(false);
     }
   };
 
@@ -571,6 +733,46 @@ function Productos() {
       setMensaje("Material registrado correctamente");
       setTipoMensaje("exito");
       setMostrarRegistro(false);
+
+      // Si controla vencimiento, abrir inmediatamente el primer lote.
+      // La cantidad inicial del material no se suma aquí: entrará mediante
+      // el movimiento vinculado al lote para evitar duplicar existencias.
+      if (nuevoMaterial.controla_vencimiento) {
+        const materialParaLotes: Material = {
+          id_material: Number(datos.id_material),
+          nombre_material: nuevoMaterial.nombre_material,
+          descripcion_material: nuevoMaterial.descripcion_material || "",
+          id_categoria: Number(nuevoMaterial.id_categoria),
+          nombre_categoria: "",
+          stock_actual: 0,
+          stock_minimo: Number(nuevoMaterial.stock_minimo || 0),
+          stock_maximo: nuevoMaterial.stock_maximo === "" ? null : Number(nuevoMaterial.stock_maximo),
+          controla_vencimiento: true,
+          controla_serie: false,
+          unidad_medida: nuevoMaterial.unidad_medida,
+          estado_producto: nuevoMaterial.estado_producto,
+          tipo_material: null,
+          ficha_tecnica: nuevoMaterial.ficha_tecnica || null,
+          nivel_obsolescencia: nuevoMaterial.nivel_obsolescencia,
+          ubicacion_fisica: nuevoMaterial.ubicacion_fisica || null,
+          pasillo_seccion: nuevoMaterial.pasillo_seccion || null,
+        };
+
+        setEntradaInicialLote(true);
+        setMaterialLotesSeleccionado(materialParaLotes);
+        setLotesMaterial([]);
+        setNuevoLote({
+          id_detalle_proveedor: String(datos.id_detalle_proveedor || ""),
+          codigo_producto: "",
+          tipo_codigo: "QR",
+          fecha_vencimiento: "",
+          cantidad_disponible: Number(nuevoMaterial.cantidad || 1),
+        });
+        void cargarDatosLotes(materialParaLotes);
+      } else {
+        setEntradaInicialLote(false);
+      }
+
       setNuevoMaterial({
         nombre_material: "",
         descripcion_material: "",
@@ -593,7 +795,7 @@ function Productos() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (respuestaMateriales.ok) {
-        setMateriales(await respuestaMateriales.json());
+        setMateriales(normalizarMateriales(await respuestaMateriales.json()));
       }
     } catch (error) {
       console.error("Error al registrar material:", error);
@@ -648,7 +850,7 @@ function Productos() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (respuestaMateriales.ok) {
-        setMateriales(await respuestaMateriales.json());
+        setMateriales(normalizarMateriales(await respuestaMateriales.json()));
       }
     } catch (error) {
       console.error("Error al editar material:", error);
@@ -1030,6 +1232,7 @@ function Productos() {
   };
 
   const abrirGestionLotes = async (material: Material) => {
+    setEntradaInicialLote(false);
     setMaterialLotesSeleccionado(material);
     setLotesMaterial([]);
     setProveedoresMaterial([]);
@@ -1181,8 +1384,9 @@ function Productos() {
       !nuevoLote.id_detalle_proveedor ||
       !nuevoLote.codigo_producto.trim() ||
       !nuevoLote.fecha_vencimiento ||
-      !Number.isInteger(nuevoLote.cantidad_disponible) ||
-      nuevoLote.cantidad_disponible < 1
+      !Number.isFinite(Number(nuevoLote.cantidad_disponible)) ||
+      nuevoLote.cantidad_disponible <= 0 ||
+      !/^\d+(\.\d{1,3})?$/.test(String(nuevoLote.cantidad_disponible))
     ) {
       setMensaje("Completa todos los campos del lote con valores válidos");
       setTipoMensaje("error");
@@ -1204,7 +1408,8 @@ function Productos() {
           codigo_producto: nuevoLote.codigo_producto.trim(),
           tipo_codigo: nuevoLote.tipo_codigo,
           fecha_vencimiento: nuevoLote.fecha_vencimiento,
-          cantidad_disponible: nuevoLote.cantidad_disponible,
+          cantidad_disponible: Number(nuevoLote.cantidad_disponible),
+          registrar_entrada: entradaInicialLote,
         }),
       });
 
@@ -1216,6 +1421,7 @@ function Productos() {
 
       setMensaje("Lote registrado correctamente");
       setTipoMensaje("exito");
+      setEntradaInicialLote(false);
 
       setNuevoLote({
         id_detalle_proveedor: "",
@@ -1234,7 +1440,7 @@ function Productos() {
       });
 
       if (respuestaMateriales.ok) {
-        setMateriales(await respuestaMateriales.json());
+        setMateriales(normalizarMateriales(await respuestaMateriales.json()));
       }
     } catch (error) {
       setMensaje(
@@ -1487,8 +1693,120 @@ function Productos() {
           </div>
         )}
 
+        {/* Modal para registrar salida directa de consumibles */}
+        {mostrarSalidaConsumible && (
+          <div className="salida-consumible-overlay">
+            <div className="salida-consumible-modal" role="dialog" aria-modal="true" aria-labelledby="titulo-salida-consumible">
+              <button
+                type="button"
+                className="salida-consumible-cerrar"
+                onClick={() => setMostrarSalidaConsumible(false)}
+                aria-label="Cerrar ventana"
+              >×</button>
+              <div className="salida-consumible-encabezado">
+                <span>Control de inventario</span>
+                <h2 id="titulo-salida-consumible">Salida directa de consumible</h2>
+                <p>Esta operación descuenta existencias sin generar un préstamo.</p>
+              </div>
+
+              <div className="salida-consumible-campo">
+                <label htmlFor="material-salida">Material consumible</label>
+                <select
+                  id="material-salida"
+                  value={materialSalida?.id_material ?? ""}
+                  onChange={(event) => void seleccionarMaterialSalida(event.target.value)}
+                >
+                  <option value="">Selecciona un material</option>
+                  {materiales
+                    .filter((material) => material.tipo_material === "consumible" && !material.controla_vencimiento && !material.controla_serie)
+                    .map((material) => (
+                      <option key={material.id_material} value={material.id_material}>
+                        {material.nombre_material} — Stock: {formatearCantidad(material.stock_actual)} {material.unidad_medida || "unidad"}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {materialSalida && (
+                <>
+                  <div className="salida-consumible-stock">
+                    <span>Existencias generales</span>
+                    <strong>{formatearCantidad(materialSalida.stock_actual)} {materialSalida.unidad_medida || "unidad"}</strong>
+                  </div>
+
+                  <div className="salida-consumible-campo">
+                    <label htmlFor="proveedor-salida">Proveedor / inventario</label>
+                    <select
+                      id="proveedor-salida"
+                      value={detalleProveedorSalida}
+                      onChange={(event) => setDetalleProveedorSalida(event.target.value)}
+                      disabled={cargandoProveedoresSalida || proveedoresSalida.length === 0}
+                    >
+                      <option value="">{cargandoProveedoresSalida ? "Cargando proveedores..." : "Selecciona un proveedor"}</option>
+                      {proveedoresSalida.map((proveedor) => (
+                        <option key={proveedor.id_detalle_proveedor} value={proveedor.id_detalle_proveedor}>
+                          {proveedor.nombre_proveedor} — {formatearCantidad(proveedor.stock_general)} disponibles
+                        </option>
+                      ))}
+                    </select>
+                    {!cargandoProveedoresSalida && proveedoresSalida.length === 0 && (
+                      <small>No hay registros de proveedor para este material.</small>
+                    )}
+                  </div>
+
+                  <div className="salida-consumible-campo">
+                    <label htmlFor="cantidad-salida">Cantidad a retirar</label>
+                    <input
+                      id="cantidad-salida"
+                      type="number"
+                      min="0.001"
+                      step="0.001"
+                      value={cantidadSalida}
+                      onChange={(event) => setCantidadSalida(event.target.value)}
+                      placeholder="Ej. 2.500"
+                    />
+                  </div>
+
+                  <div className="salida-consumible-campo">
+                    <label htmlFor="observacion-salida">Motivo o destino</label>
+                    <textarea
+                      id="observacion-salida"
+                      rows={3}
+                      maxLength={500}
+                      value={observacionSalida}
+                      onChange={(event) => setObservacionSalida(event.target.value)}
+                      placeholder="Describe para qué se utilizará el consumible..."
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="salida-consumible-acciones">
+                <button type="button" className="salida-consumible-cancelar" onClick={() => setMostrarSalidaConsumible(false)} disabled={guardandoSalida}>Cancelar</button>
+                <button
+                  type="button"
+                  className="salida-consumible-confirmar"
+                  onClick={() => void registrarSalidaConsumible()}
+                  disabled={guardandoSalida || cargandoProveedoresSalida || !materialSalida || proveedoresSalida.length === 0}
+                >
+                  {guardandoSalida ? "Registrando..." : "Registrar salida"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Acciones superiores */}
         <div className="acciones-catalogo">
+          {materiales.some((material) => material.tipo_material === "consumible" && !material.controla_vencimiento && !material.controla_serie) && (
+            <button
+              type="button"
+              className="btn btn-salida-consumible"
+              onClick={abrirSalidaConsumible}
+            >
+              − Registrar salida de consumible
+            </button>
+          )}
           {esCoordinador && (
             <>
               <button
@@ -2071,7 +2389,7 @@ function Productos() {
                                 key={proveedor.id_detalle_proveedor}
                                 value={proveedor.id_detalle_proveedor}
                               >
-                                {proveedor.nombre_proveedor} · Stock general: {proveedor.stock_general}
+                                {proveedor.nombre_proveedor} · Stock general: {formatearCantidad(proveedor.stock_general)}
                               </option>
                             ))}
                           </select>
@@ -2352,6 +2670,11 @@ function Productos() {
               <div className="gestion-lotes-encabezado">
                 <span>GESTIÓN DE LOTES</span>
                 <h2 id="titulo-gestion-lotes">Registrar lote</h2>
+                {entradaInicialLote && (
+                  <p className="gestion-lotes-ayuda">
+                    Registra la primera entrada de inventario de este material. El stock se actualizará mediante el movimiento del lote.
+                  </p>
+                )}
               </div>
 
               <div className="gestion-lotes-formulario">
@@ -2373,7 +2696,7 @@ function Productos() {
                         key={proveedor.id_detalle_proveedor}
                         value={proveedor.id_detalle_proveedor}
                       >
-                        {proveedor.nombre_proveedor} · Stock general: {proveedor.stock_general}
+                        {proveedor.nombre_proveedor} · Stock general: {formatearCantidad(proveedor.stock_general)}
                       </option>
                     ))}
                   </select>
@@ -2442,8 +2765,8 @@ function Productos() {
                   <input
                     id="lote-cantidad"
                     type="number"
-                    min="1"
-                    step="1"
+                    min="0.001"
+                    step="0.001"
                     value={nuevoLote.cantidad_disponible}
                     onChange={(event) =>
                       setNuevoLote({
@@ -2521,7 +2844,7 @@ function Productos() {
                         </div>
                         <div>
                           <span>Disponibles</span>
-                          <strong>{lote.cantidad_disponible}</strong>
+                          <strong>{formatearCantidad(lote.cantidad_disponible)}</strong>
                         </div>
                       </div>
                     </div>
@@ -2678,7 +3001,7 @@ function Productos() {
                   <h3>{materialSeleccionado.nombre_material}</h3>
                   <p>
                     Stock disponible:{" "}
-                    <strong>{materialSeleccionado.stock_actual} {materialSeleccionado.unidad_medida || "unidad"}</strong>
+                    <strong>{formatearCantidad(materialSeleccionado.stock_actual)} {materialSeleccionado.unidad_medida || "unidad"}</strong>
                   </p>
                 </div>
 
@@ -3007,12 +3330,12 @@ function Productos() {
 
                           <p className="card-text">
                             <strong>Stock actual:</strong>{" "}
-                            {material.stock_actual} {material.unidad_medida || "unidad"}
+                            {formatearCantidad(material.stock_actual)} {material.unidad_medida || "unidad"}
                           </p>
 
                           <p className="card-text">
                             <strong>Stock mínimo:</strong>{" "}
-                            {material.stock_minimo} {material.unidad_medida || "unidad"}
+                            {formatearCantidad(material.stock_minimo)} {material.unidad_medida || "unidad"}
                           </p>
 
                           {material.stock_actual === 0 && (

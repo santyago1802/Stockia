@@ -23,7 +23,8 @@ const crearMaterial = (
   controla_vencimiento,
   controla_serie = false,
   unidad_medida = "unidad",
-  gestion = {}
+  gestion = {},
+  id_usuario
 ) => {
   return materialModel.crearMaterial(
     nombre_material,
@@ -35,7 +36,8 @@ const crearMaterial = (
     controla_vencimiento,
     controla_serie,
     unidad_medida,
-    gestion
+    gestion,
+    id_usuario
   );
 };
 

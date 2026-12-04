@@ -39,6 +39,13 @@ router.post(
   movimientoController.registrarEntrada
 );
 
+// Registrar salida directa de consumibles: Coordinador e Instructor
+router.post(
+  "/salida-consumible",
+  verificarToken,
+  movimientoController.registrarSalidaConsumible
+);
+
 // ==========================================
 // MI PERFIL
 // ==========================================

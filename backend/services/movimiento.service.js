@@ -26,6 +26,14 @@ const registrarEntrada = async (datos) => {
 };
 
 // ==========================================
+// REGISTRAR SALIDA DIRECTA DE CONSUMIBLE
+// ==========================================
+
+const registrarSalidaConsumible = async (datos) => {
+  return await movimientoModel.registrarSalidaConsumible(datos);
+};
+
+// ==========================================
 // MOVIMIENTOS RECIENTES PARA MI PERFIL
 // ==========================================
 
@@ -43,5 +51,6 @@ module.exports = {
   obtenerMovimientos,
   obtenerResumenMovimientos,
   registrarEntrada,
+  registrarSalidaConsumible,
   obtenerMovimientosPorUsuario,
 };

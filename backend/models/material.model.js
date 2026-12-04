@@ -186,7 +186,8 @@ const crearMaterial = async (
   controla_vencimiento = false,
   controla_serie = false,
   unidad_medida,
-  gestion = {}
+  gestion = {},
+  id_usuario
 ) => {
   const cliente = await pool.connect();
 
@@ -398,42 +399,170 @@ const crearMaterial = async (
     }
 
     // ==========================================
-    // REGISTRAR ENTRADA DE INVENTARIO
+    // REGISTRAR DETALLE DEL PROVEEDOR Y ENTRADA
     // ==========================================
 
-    const resultadoDetalle = await cliente.query(
-      `
-        INSERT INTO detalle_proveedor (
+    let resultadoDetalle;
+
+    if (!controla_vencimiento && !controla_serie) {
+      // El trigger de movimiento es el único responsable de sumar stock.
+      // Creamos el detalle en cero para evitar duplicar la cantidad.
+      resultadoDetalle = await cliente.query(
+        `
+          INSERT INTO detalle_proveedor (
+            id_material,
+            id_proveedor,
+            stock_minimo,
+            cantidad
+          )
+          VALUES ($1, $2, $3, 0)
+
+          ON CONFLICT (
+            id_material,
+            id_proveedor
+          )
+          DO UPDATE SET
+            stock_minimo = EXCLUDED.stock_minimo
+
+          RETURNING
+            id_detalle_proveedor,
+            cantidad
+        `,
+        [
           id_material,
           id_proveedor,
           stock_minimo,
-          cantidad
-        )
-        VALUES ($1, $2, $3, $4)
+        ]
+      );
 
-        ON CONFLICT (
+      const idDetalleProveedor =
+        resultadoDetalle.rows[0].id_detalle_proveedor;
+
+      const entrada = await cliente.query(
+        `
+          INSERT INTO movimiento (
+            id_prestamo,
+            id_material,
+            cantidad,
+            observacion,
+            fecha_movimiento,
+            id_usuario,
+            id_tipo_movimiento,
+            id_detalle_proveedor,
+            id_lote,
+            id_serie
+          )
+          SELECT
+            NULL,
+            $1,
+            $2,
+            $3,
+            CURRENT_TIMESTAMP,
+            $4,
+            tm.id_tipo_movimiento,
+            $5,
+            NULL,
+            NULL
+          FROM tipo_movimiento tm
+          WHERE LOWER(tm.tipo_movimiento) = 'entrada'
+          RETURNING id_movimiento
+        `,
+        [
           id_material,
-          id_proveedor
-        )
-        DO UPDATE SET
-          cantidad =
-            detalle_proveedor.cantidad +
-            EXCLUDED.cantidad,
+          cantidad,
+          materialCreado
+            ? "Entrada inicial de inventario"
+            : "Nueva entrada de inventario",
+          id_usuario,
+          idDetalleProveedor,
+        ]
+      );
 
-          stock_minimo =
-            EXCLUDED.stock_minimo
+      if (entrada.rowCount !== 1) {
+        const error = new Error(
+          "No se encontró el tipo de movimiento Entrada."
+        );
+        error.status = 500;
+        throw error;
+      }
 
-        RETURNING
-          id_detalle_proveedor,
-          cantidad
-      `,
-      [
-        id_material,
-        id_proveedor,
-        stock_minimo,
-        cantidad,
-      ]
-    );
+      // El trigger ya actualizó el stock; solo consultamos el resultado.
+      resultadoDetalle = await cliente.query(
+        `
+          SELECT
+            id_detalle_proveedor,
+            cantidad
+          FROM detalle_proveedor
+          WHERE id_detalle_proveedor = $1
+        `,
+        [idDetalleProveedor]
+      );
+    } else if (controla_vencimiento) {
+      // Los materiales con vencimiento comienzan sin stock.
+      // La existencia ingresará al registrar el primer lote mediante
+      // un movimiento vinculado a id_lote. El trigger actualizará
+      // detalle_proveedor y lote_material una sola vez.
+      resultadoDetalle = await cliente.query(
+        `
+          INSERT INTO detalle_proveedor (
+            id_material,
+            id_proveedor,
+            stock_minimo,
+            cantidad
+          )
+          VALUES ($1, $2, $3, 0)
+
+          ON CONFLICT (
+            id_material,
+            id_proveedor
+          )
+          DO UPDATE SET
+            stock_minimo = EXCLUDED.stock_minimo
+
+          RETURNING
+            id_detalle_proveedor,
+            cantidad
+        `,
+        [
+          id_material,
+          id_proveedor,
+          stock_minimo,
+        ]
+      );
+    } else {
+      // Se conserva el flujo especializado de materiales seriados.
+      resultadoDetalle = await cliente.query(
+        `
+          INSERT INTO detalle_proveedor (
+            id_material,
+            id_proveedor,
+            stock_minimo,
+            cantidad
+          )
+          VALUES ($1, $2, $3, $4)
+
+          ON CONFLICT (
+            id_material,
+            id_proveedor
+          )
+          DO UPDATE SET
+            cantidad =
+              detalle_proveedor.cantidad +
+              EXCLUDED.cantidad,
+            stock_minimo = EXCLUDED.stock_minimo
+
+          RETURNING
+            id_detalle_proveedor,
+            cantidad
+        `,
+        [
+          id_material,
+          id_proveedor,
+          stock_minimo,
+          cantidad,
+        ]
+      );
+    }
 
     await cliente.query("COMMIT");
 

@@ -9,6 +9,20 @@ const API_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:3000"
 ).replace(/\/$/, "");
 
+// PostgreSQL puede devolver los campos NUMERIC como cadenas.
+// Convertimos las cantidades a números antes de compararlas o sumarlas.
+const convertirCantidad = (valor: number | string | null | undefined): number => {
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : 0;
+};
+
+// Muestra enteros sin decimales y conserva hasta 3 decimales cuando existen.
+const formatearCantidad = (valor: number | string | null | undefined): string =>
+  convertirCantidad(valor).toLocaleString("es-CO", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
+  });
+
 interface Material {
   id_material: number;
   nombre_material: string;
@@ -71,7 +85,16 @@ function Homepages() {
       }
 
       const datosMateriales = await respuestaMateriales.json();
-      setMateriales(datosMateriales);
+
+      const materialesNormalizados: Material[] = datosMateriales.map(
+        (material: Material) => ({
+          ...material,
+          stock_actual: convertirCantidad(material.stock_actual),
+          stock_minimo: convertirCantidad(material.stock_minimo),
+        })
+      );
+
+      setMateriales(materialesNormalizados);
 
       const respuestaPrestamos = await fetch(
         `${API_URL}/api/prestamos`,
@@ -180,10 +203,12 @@ function Homepages() {
   }
 
   // Materiales con stock bajo o en el límite mínimo
-  const materialesConStockBajo = materiales.filter(
-    (material) =>
-      material.stock_actual <= material.stock_minimo
-  );
+  const materialesConStockBajo = materiales.filter((material) => {
+    const stockActual = convertirCantidad(material.stock_actual);
+    const stockMinimo = convertirCantidad(material.stock_minimo);
+
+    return stockActual <= stockMinimo;
+  });
 
   // Separar préstamos pendientes
   const prestamosPendientes = prestamos
@@ -263,8 +288,10 @@ function Homepages() {
           ) : (
             <div className="alertas-grid">
               {materialesConStockBajo.map((material) => {
-                const enLimite =
-                  material.stock_actual === material.stock_minimo;
+                const stockActual = convertirCantidad(material.stock_actual);
+                const stockMinimo = convertirCantidad(material.stock_minimo);
+                const agotado = stockActual <= 0;
+                const enLimite = stockActual === stockMinimo;
 
                 return (
                   <div
@@ -274,8 +301,8 @@ function Homepages() {
                     <div className="alerta-encabezado">
                       <span className="alerta-icono">⚠️</span>
 
-                      <span className="alerta-estado bajo">
-                        Stock bajo
+                      <span className={`alerta-estado ${agotado ? "agotado" : "bajo"}`}>
+                        {agotado ? "Agotado" : "Stock bajo"}
                       </span>
                     </div>
 
@@ -284,20 +311,22 @@ function Homepages() {
                     <div className="alerta-datos">
                       <p>
                         <strong>Stock actual</strong>
-                        <span>{material.stock_actual}</span>
+                        <span>{formatearCantidad(stockActual)}</span>
                       </p>
 
                       <p>
                         <strong>Stock mínimo</strong>
-                        <span>{material.stock_minimo}</span>
+                        <span>{formatearCantidad(stockMinimo)}</span>
                       </p>
                     </div>
 
                     <div className="alerta-pie">
                       <p className="alerta-mensaje">
-                        {enLimite
-                          ? "En el límite mínimo"
-                          : "Stock bajo"}
+                        {agotado
+                          ? "Sin existencias disponibles"
+                          : enLimite
+                            ? "En el límite mínimo"
+                            : "Stock bajo"}
                       </p>
 
                       <button
@@ -395,7 +424,7 @@ function Homepages() {
 
                       <p>
                         <strong>Cantidad:</strong>{" "}
-                        {prestamo.cantidad}
+                        {formatearCantidad(prestamo.cantidad)}
                       </p>
 
                       <p>
@@ -495,7 +524,7 @@ function Homepages() {
 
                       <p>
                         <strong>Cantidad:</strong>{" "}
-                        {prestamo.cantidad}
+                        {formatearCantidad(prestamo.cantidad)}
                       </p>
 
                       <p>
@@ -574,7 +603,7 @@ function Homepages() {
 
             <div className="modal-stock-actual">
               <span>Stock actual</span>
-              <strong>{materialReponer.stock_actual}</strong>
+              <strong>{formatearCantidad(materialReponer.stock_actual)}</strong>
             </div>
 
             <label htmlFor="cantidad-reposicion">
@@ -611,11 +640,13 @@ function Homepages() {
               <span>Stock después de la entrada</span>
 
               <strong>
-                {materialReponer.stock_actual +
-                  (Number.isInteger(cantidadReposicion) &&
-                  cantidadReposicion > 0
-                    ? cantidadReposicion
-                    : 0)}
+                {formatearCantidad(
+                  convertirCantidad(materialReponer.stock_actual) +
+                    (Number.isInteger(cantidadReposicion) &&
+                    cantidadReposicion > 0
+                      ? cantidadReposicion
+                      : 0)
+                )}
               </strong>
             </div>
 

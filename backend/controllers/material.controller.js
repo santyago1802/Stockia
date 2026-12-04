@@ -155,7 +155,8 @@ const crearMaterial = async (req, res) => {
         controlaVencimientoFinal,
         controlaSerieFinal,
         unidadMedidaFinal,
-        gestionMaterial
+        gestionMaterial,
+        req.usuario?.id_usuario
       );
 
     return res.status(201).json({

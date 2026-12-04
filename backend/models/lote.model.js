@@ -126,6 +126,8 @@ const crearLote = async ({
   tipo_codigo,
   fecha_vencimiento,
   cantidad_disponible,
+  id_usuario,
+  registrar_entrada = false,
 }) => {
   const cliente = await pool.connect();
 
@@ -168,12 +170,14 @@ const crearLote = async ({
       throw error;
     }
 
+    const cantidadLote = Number(cantidad_disponible);
     if (
-      !Number.isInteger(Number(cantidad_disponible)) ||
-      Number(cantidad_disponible) <= 0
+      !Number.isFinite(cantidadLote) ||
+      cantidadLote <= 0 ||
+      !/^\d+(\.\d{1,3})?$/.test(String(cantidad_disponible))
     ) {
       const error = new Error(
-        "La cantidad del lote debe ser un entero mayor que cero"
+        "La cantidad del lote debe ser mayor que cero y admitir máximo 3 decimales"
       );
       error.status = 400;
       throw error;
@@ -256,7 +260,7 @@ const crearLote = async ({
     const asignacion = await cliente.query(
       `
       SELECT
-        COALESCE(SUM(cantidad_disponible), 0)::INTEGER
+        COALESCE(SUM(cantidad_disponible), 0)::NUMERIC
           AS cantidad_asignada
 
       FROM lote_material
@@ -275,13 +279,15 @@ const crearLote = async ({
     const cantidadNueva = Number(cantidad_disponible);
 
     // ==========================================
-    // 4. VALIDAR QUE NO SE SUPERE EL INVENTARIO
+    // 4. VALIDAR ORIGEN DE LA CANTIDAD
     // ==========================================
 
-    if (
-      cantidadAsignada + cantidadNueva >
-      cantidadGeneral
-    ) {
+    // registrar_entrada=true se usa exclusivamente para la primera
+    // entrada física del material. El lote nace en cero y el movimiento
+    // incrementa lote + detalle_proveedor mediante el trigger.
+    // En modo asignación, la cantidad ya existe en detalle_proveedor.
+
+    if (!registrar_entrada && cantidadAsignada + cantidadNueva > cantidadGeneral) {
       const error = new Error(
         `No puedes asignar ${cantidadNueva} unidades. ` +
         `El inventario general tiene ${cantidadGeneral} unidades ` +
@@ -330,13 +336,74 @@ const crearLote = async ({
         codigo_producto.trim(),
         tipo_codigo,
         fecha_vencimiento,
-        cantidadNueva,
+        registrar_entrada ? 0 : cantidadNueva,
       ]
     );
 
+    let loteCreado = resultado.rows[0];
+
+    if (registrar_entrada) {
+      if (!Number.isInteger(Number(id_usuario)) || Number(id_usuario) <= 0) {
+        const error = new Error("No se pudo identificar al usuario que registra la entrada");
+        error.status = 401;
+        throw error;
+      }
+
+      const entrada = await cliente.query(
+        `
+          INSERT INTO movimiento (
+            id_prestamo,
+            id_material,
+            cantidad,
+            observacion,
+            fecha_movimiento,
+            id_usuario,
+            id_tipo_movimiento,
+            id_detalle_proveedor,
+            id_lote,
+            id_serie
+          )
+          SELECT
+            NULL,
+            $1,
+            $2,
+            $3,
+            CURRENT_TIMESTAMP,
+            $4,
+            tm.id_tipo_movimiento,
+            $5,
+            $6,
+            NULL
+          FROM tipo_movimiento tm
+          WHERE LOWER(tm.tipo_movimiento) = 'entrada'
+          RETURNING id_movimiento
+        `,
+        [
+          material.id_material,
+          cantidadNueva,
+          "Entrada inicial registrada mediante lote",
+          Number(id_usuario),
+          Number(id_detalle_proveedor),
+          loteCreado.id_lote,
+        ]
+      );
+
+      if (entrada.rowCount !== 1) {
+        const error = new Error("No se encontró el tipo de movimiento Entrada.");
+        error.status = 500;
+        throw error;
+      }
+
+      const loteActualizado = await cliente.query(
+        `SELECT * FROM lote_material WHERE id_lote = $1`,
+        [loteCreado.id_lote]
+      );
+      loteCreado = loteActualizado.rows[0];
+    }
+
     await cliente.query("COMMIT");
 
-    return resultado.rows[0];
+    return loteCreado;
 
   } catch (error) {
     await cliente.query("ROLLBACK");

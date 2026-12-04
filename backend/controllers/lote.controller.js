@@ -116,6 +116,7 @@ const crearLote = async (req, res) => {
       tipo_codigo,
       fecha_vencimiento,
       cantidad_disponible,
+      registrar_entrada = false,
     } = req.body;
 
     // ==========================================
@@ -180,13 +181,15 @@ const crearLote = async (req, res) => {
     // VALIDAR CANTIDAD
     // ==========================================
 
+    const cantidadLote = Number(cantidad_disponible);
     if (
-      !Number.isInteger(Number(cantidad_disponible)) ||
-      Number(cantidad_disponible) <= 0
+      !Number.isFinite(cantidadLote) ||
+      cantidadLote <= 0 ||
+      !/^\d+(\.\d{1,3})?$/.test(String(cantidad_disponible))
     ) {
       return res.status(400).json({
         mensaje:
-          "La cantidad del lote debe ser un número entero mayor que cero",
+          "La cantidad del lote debe ser mayor que cero y admitir máximo 3 decimales",
       });
     }
 
@@ -199,7 +202,9 @@ const crearLote = async (req, res) => {
       codigo_producto: codigo_producto.trim(),
       tipo_codigo: tipoCodigoValidado,
       fecha_vencimiento,
-      cantidad_disponible: Number(cantidad_disponible),
+      cantidad_disponible: cantidadLote,
+      id_usuario: req.usuario?.id_usuario,
+      registrar_entrada: registrar_entrada === true,
     });
 
     return res.status(201).json({

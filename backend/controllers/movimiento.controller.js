@@ -240,6 +240,72 @@ const registrarEntrada = async (req, res) => {
 };
 
 // ==========================================
+// REGISTRAR SALIDA DIRECTA DE CONSUMIBLE
+// ==========================================
+
+const registrarSalidaConsumible = async (req, res) => {
+  try {
+    const { id_material, id_detalle_proveedor, cantidad, observacion } = req.body;
+
+    const idMaterial = validarId(id_material);
+    const idDetalleProveedor = validarId(id_detalle_proveedor);
+    const cantidadSalida = validarCantidadDecimal(cantidad);
+    const idUsuario = validarId(req.usuario?.id_usuario);
+
+    if (idMaterial === undefined) {
+      return res.status(400).json({ mensaje: "Debes seleccionar un material válido" });
+    }
+    if (idDetalleProveedor === undefined) {
+      return res.status(400).json({ mensaje: "Debes seleccionar un proveedor válido" });
+    }
+    if (cantidadSalida === null) {
+      return res.status(400).json({
+        mensaje: "La cantidad debe ser mayor que cero y tener máximo 3 decimales",
+      });
+    }
+    if (typeof observacion !== "string" || !observacion.trim() || observacion.trim().length > 500) {
+      return res.status(400).json({
+        mensaje: "La observación es obligatoria y no puede superar los 500 caracteres",
+      });
+    }
+    if (idUsuario === undefined) {
+      return res.status(401).json({ mensaje: "No se pudo identificar al usuario de la sesión" });
+    }
+
+    const movimiento = await movimientoService.registrarSalidaConsumible({
+      id_material: idMaterial,
+      id_detalle_proveedor: idDetalleProveedor,
+      cantidad: cantidadSalida,
+      observacion: observacion.trim(),
+      id_usuario: idUsuario,
+    });
+
+    return res.status(201).json({
+      mensaje: "Salida de consumible registrada correctamente",
+      movimiento,
+    });
+  } catch (error) {
+    console.error("Error al registrar salida de consumible:", error);
+
+    if (error.status === 400) {
+      return res.status(400).json({ mensaje: error.message });
+    }
+    if (error.code === "P0001") {
+      return res.status(400).json({
+        mensaje: error.message || "No hay existencias suficientes para registrar la salida",
+      });
+    }
+    if (error.code === "23503" || error.code === "23514") {
+      return res.status(400).json({
+        mensaje: "La salida no cumple las reglas del inventario",
+      });
+    }
+
+    return res.status(500).json({ mensaje: "No se pudo registrar la salida del consumible" });
+  }
+};
+
+// ==========================================
 // MOVIMIENTOS RECIENTES PARA MI PERFIL
 // ==========================================
 
@@ -276,5 +342,6 @@ const obtenerMovimientosPorUsuario = async (req, res) => {
 module.exports = {
   obtenerMovimientos,
   registrarEntrada,
+  registrarSalidaConsumible,
   obtenerMovimientosPorUsuario,
 };

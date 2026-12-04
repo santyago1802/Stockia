@@ -192,6 +192,79 @@ const registrarEntrada = async ({
   return resultado.rows[0];
 };
 
+
+// ==========================================
+// REGISTRAR SALIDA DIRECTA DE CONSUMIBLE
+// ==========================================
+
+const registrarSalidaConsumible = async ({
+  id_material,
+  id_detalle_proveedor,
+  cantidad,
+  observacion,
+  id_usuario,
+}) => {
+  // El trigger trigger_actualizar_stock descuenta el inventario
+  // al insertar este movimiento. No se actualiza el stock aquí.
+  const consulta = `
+    INSERT INTO public.movimiento (
+      id_prestamo,
+      id_material,
+      cantidad,
+      observacion,
+      fecha_movimiento,
+      id_usuario,
+      id_tipo_movimiento,
+      id_detalle_proveedor,
+      id_lote,
+      id_serie
+    )
+    SELECT
+      NULL,
+      m.id_material,
+      $3,
+      $4,
+      CURRENT_TIMESTAMP,
+      $5,
+      tm.id_tipo_movimiento,
+      dp.id_detalle_proveedor,
+      NULL,
+      NULL
+    FROM public.material m
+    INNER JOIN public.detalle_proveedor dp
+      ON dp.id_material = m.id_material
+    INNER JOIN public.tipo_movimiento tm
+      ON LOWER(tm.tipo_movimiento) = 'salida'
+    WHERE m.id_material = $1
+      AND dp.id_detalle_proveedor = $2
+      AND m.tipo_material = 'consumible'
+      AND m.controla_vencimiento = FALSE
+      AND m.controla_serie = FALSE
+    RETURNING
+      id_movimiento, id_prestamo, id_material, id_detalle_proveedor,
+      id_lote, id_serie, cantidad, observacion, fecha_movimiento,
+      id_usuario, id_tipo_movimiento
+  `;
+
+  const resultado = await pool.query(consulta, [
+    id_material,
+    id_detalle_proveedor,
+    cantidad,
+    observacion,
+    id_usuario,
+  ]);
+
+  if (resultado.rowCount === 0) {
+    const error = new Error(
+      "El material no está clasificado como consumible o el proveedor no corresponde."
+    );
+    error.status = 400;
+    throw error;
+  }
+
+  return resultado.rows[0];
+};
+
 // ==========================================
 // MOVIMIENTOS RECIENTES PARA MI PERFIL
 // ==========================================
@@ -239,5 +312,6 @@ module.exports = {
   obtenerMovimientos,
   obtenerResumenMovimientos,
   registrarEntrada,
+  registrarSalidaConsumible,
   obtenerMovimientosPorUsuario,
 };
